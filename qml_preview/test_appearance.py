@@ -18,11 +18,12 @@ class AppearanceTests(unittest.TestCase):
     def test_valid_themes_have_complete_palette(self):
         required = {
             "title", "description", "background", "sidebar", "surface",
-            "panel", "button", "buttonHover", "stroke", "muted", "text",
-            "accent", "accentHover", "accentSoft", "input", "inputStroke",
-            "inputFocus", "navActive", "navHover", "chart", "chartAlt",
+            "surfaceHi", "panel", "button", "buttonHover", "stroke", "muted",
+            "text", "accent", "accentHover", "accentSoft", "glow", "input",
+            "inputStroke", "inputFocus", "navActive", "navHover", "chart",
+            "chartAlt",
         }
-        self.assertEqual(set(appearance.THEMES), {"crimson", "frost", "violet"})
+        self.assertEqual(set(appearance.THEMES), {"crimson", "frost", "violet", "iridescent", "auric"})
         for theme in appearance.THEMES:
             with self.subTest(theme=theme):
                 p = appearance.palette(theme)

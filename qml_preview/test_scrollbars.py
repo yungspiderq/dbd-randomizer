@@ -40,7 +40,7 @@ class ScrollbarTests(unittest.TestCase):
             with self.subTest(control=name):
                 self.assertIn(name, source)
         self.assertIn("function verifyFastScroll()", source)
-        self.assertIn("QT QUICK • STABLE 3.2.3", source)
+        self.assertIn("QT QUICK • STABLE 3.3.0", source)
 
 
 if __name__ == "__main__":

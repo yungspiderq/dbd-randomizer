@@ -24,7 +24,7 @@ def contrast(left, right):
 
 class UnslopDesignTests(unittest.TestCase):
     def test_all_old_theme_keys_remain_and_ink_is_readable(self):
-        for theme in ("crimson", "frost", "violet"):
+        for theme in ("crimson", "frost", "violet", "iridescent", "auric"):
             with self.subTest(theme=theme):
                 palette = appearance.palette(theme)
                 self.assertGreaterEqual(contrast(palette["text"], palette["background"]), 7.0)
@@ -43,6 +43,10 @@ class UnslopDesignTests(unittest.TestCase):
             'text: backend.detail.power || "Не выбрано"',
             'text: "Результат генерации"',
             'function verifyDesignLayout()',
+            'id: perkDiamondCanvas',
+            'id: heroSpotlight',
+            'id: entityBackdrop',
+            'function rarityColor(',
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, QML)
@@ -53,10 +57,10 @@ class UnslopDesignTests(unittest.TestCase):
         for marker in (
             "property bool prominent: false",
             'color: prominent ? (over.containsMouse ? "#ffffff" : "#e8eef2")',
-            'border.color: primary ? win.colors.accent : win.colors.stroke',
+            'border.color: prominent ? win.colors.accent :',
             'prominent: true',
             'text: "Генератор билдов"',
-            'QT QUICK • STABLE 3.2.3',
+            'QT QUICK • STABLE 3.3.0',
         ):
             with self.subTest(marker=marker):
                 # Main title uses an expression, so check that on its own.

@@ -12,7 +12,7 @@ ApplicationWindow {
     property real uiScale: backend.appearanceScale
     property var colors: backend.appearancePalette
     color: colors.background
-    title: "DBD Randomizer Qt · v3.2.3"
+    title: "DBD Randomizer Qt · v3.3.0"
     property string page: "Билд"
     property int builderSmokeStatus: 0
     property string builderSmokeError: ""
@@ -34,9 +34,54 @@ ApplicationWindow {
     property color muted: colors.muted
     property color accent: colors.accent
     font.family: "Segoe UI"
-    // Graphite workspace: restrained chrome, character art as the hero.
+    // Entity / Bloodweb workspace: obsidian surfaces, DBD diamond perks, glowing focal art.
     property int designUnit: 4
     onClosing: backend.close()
+
+    function hexWithAlpha(hexColor, alpha) {
+        var c = Qt.color(hexColor);
+        return "rgba(" + Math.round(c.r * 255) + "," +
+               Math.round(c.g * 255) + "," +
+               Math.round(c.b * 255) + "," + alpha + ")";
+    }
+
+    function tintAlpha(hexColor, alpha) {
+        var c = Qt.color(hexColor);
+        return Qt.rgba(c.r, c.g, c.b, alpha);
+    }
+
+    function rarityColor(label) {
+        var s = String(label || "").toLowerCase();
+        if (s.indexOf("ультра") >= 0 || s.indexOf("iridescent") >= 0 ||
+            s.indexOf("красн") >= 0 || s.indexOf("висцеральн") >= 0 ||
+            s.indexOf("вознесен") >= 0 || s.indexOf("ascended") >= 0)
+            return "#ec4899";
+        if (s.indexOf("очень редк") >= 0 || s.indexOf("very rare") >= 0 ||
+            s.indexOf("фиолет") >= 0)
+            return "#a855f7";
+        if (s.indexOf("редк") >= 0 || s.indexOf("rare") >= 0 ||
+            s.indexOf("зелен") >= 0 || s.indexOf("зелён") >= 0)
+            return "#22c55e";
+        if (s.indexOf("необычн") >= 0 || s.indexOf("uncommon") >= 0 ||
+            s.indexOf("желт") >= 0 || s.indexOf("жёлт") >= 0)
+            return "#eab308";
+        if (s.indexOf("ивент") >= 0 || s.indexOf("event") >= 0 ||
+            s.indexOf("событ") >= 0)
+            return "#f59e0b";
+        return win.colors.accentSoft;
+    }
+
+    function difficultyColor(label) {
+        var s = String(label || "").toLowerCase();
+        if (s.indexOf("лёгк") >= 0 || s.indexOf("легк") >= 0 || s.indexOf("easy") >= 0)
+            return "#22c55e";
+        if (s.indexOf("средн") >= 0 || s.indexOf("medium") >= 0)
+            return "#f59e0b";
+        if (s.indexOf("тяжёл") >= 0 || s.indexOf("тяжел") >= 0 ||
+            s.indexOf("сложн") >= 0 || s.indexOf("hard") >= 0)
+            return "#ef4444";
+        return win.colors.accentSoft;
+    }
 
     // Headless QML check for interactive scrollbar instances.
     property bool scrollSmokePassed: false
@@ -195,17 +240,54 @@ ApplicationWindow {
         property string iconName: ""
         property bool primary: false
         property bool prominent: false
+        property bool gold: false
         signal clicked()
         implicitHeight: 42
         opacity: enabled ? 1 : 0.5
-        radius: 8
+        radius: 9
         color: prominent ? (over.containsMouse ? "#ffffff" : "#e8eef2") :
                primary ? win.colors.navActive :
                (over.containsMouse ? win.colors.buttonHover : win.colors.button)
-        border.width: prominent ? 0 : 1
-        border.color: primary ? win.colors.accent : win.colors.stroke
+        gradient: prominent ? null : (gold ? goldGrad : (primary ? primaryGrad : (over.containsMouse ? hoverGrad : baseGrad)))
+        Gradient {
+            id: goldGrad
+            GradientStop { position: 0.0; color: win.tintAlpha("#f59e0b", 0.30) }
+            GradientStop { position: 1.0; color: win.colors.surface }
+        }
+        Gradient {
+            id: baseGrad
+            GradientStop { position: 0.0; color: win.colors.button }
+            GradientStop { position: 1.0; color: Qt.darker(win.colors.button, 1.18) }
+        }
+        Gradient {
+            id: hoverGrad
+            GradientStop { position: 0.0; color: win.colors.buttonHover }
+            GradientStop { position: 1.0; color: win.colors.button }
+        }
+        Gradient {
+            id: primaryGrad
+            GradientStop { position: 0.0; color: win.colors.navActive }
+            GradientStop { position: 1.0; color: win.colors.surface }
+        }
+        border.width: prominent ? 2 : 1
+        border.color: prominent ? win.colors.accent :
+                      gold ? "#f59e0b" :
+                      primary ? win.colors.accent :
+                      (over.containsMouse ? win.colors.inputStroke : win.colors.stroke)
+        scale: over.pressed && button.enabled ? 0.975 : 1.0
         Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 120 : 0 } }
+        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
+        Behavior on scale { NumberAnimation { duration: backend.animationsEnabled ? 90 : 0; easing.type: Easing.OutCubic } }
         clip: true
+        // Crisp 1px top specular highlight for depth on dark obsidian surfaces.
+        Rectangle {
+            visible: button.primary || button.prominent
+            x: 8; y: 1
+            width: Math.max(0, parent.width - 16)
+            height: 1
+            color: button.prominent ? "#ffffff" : win.colors.accentSoft
+            opacity: button.prominent ? 0.85 : 0.38
+        }
         Row {
             width: Math.max(0, button.width - 16)
             anchors.centerIn: parent
@@ -224,8 +306,8 @@ ApplicationWindow {
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: button.prominent ? "#141a20" : button.primary ? win.colors.text : win.colors.muted
+                font.weight: button.prominent ? Font.Bold : Font.DemiBold
+                color: button.prominent ? "#141a20" : button.gold ? "#fde68a" : button.primary ? win.colors.text : win.colors.muted
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
@@ -281,14 +363,14 @@ ApplicationWindow {
         background: Rectangle {
             implicitWidth: 14
             radius: 7
-            color: "#26313f"
-            opacity: 0.88
+            color: win.tintAlpha(win.colors.surfaceHi, 0.72)
+            opacity: 0.90
         }
         contentItem: Rectangle {
             implicitWidth: 10
             radius: 5
             color: quickBar.pressed ? win.colors.accentSoft :
-                   quickBar.hovered ? win.colors.accent : "#8595ab"
+                   quickBar.hovered ? win.colors.accent : win.tintAlpha(win.colors.muted, 0.55)
         }
     }
 
@@ -298,13 +380,14 @@ ApplicationWindow {
         height: 39
         padding: 9
         selectByMouse: true
-        placeholderTextColor: "#657385"
-        selectionColor: "#87413f"
+        placeholderTextColor: win.colors.muted
+        selectionColor: win.colors.accent
         background: Rectangle {
-            radius: 8
+            radius: 9
             color: win.colors.input
             border.color: parent.activeFocus ? win.colors.inputFocus : win.colors.inputStroke
-            border.width: 1
+            border.width: parent.activeFocus ? 2 : 1
+            Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
         }
     }
 
@@ -314,17 +397,53 @@ ApplicationWindow {
         property string iconKey: ""
         property string placeholder: "DBD"
         property int pixels: 52
+        property bool glowing: false
+        property color auraColor: win.colors.glow
         width: pixels
         height: pixels
-        radius: 10
-        color: win.colors.button
-        border.width: 1
-        border.color: win.colors.stroke
+        radius: 12
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+            GradientStop { position: 1.0; color: win.colors.background }
+        }
+        border.width: art.glowing ? 1.5 : 1
+        border.color: art.glowing ? art.auraColor : win.colors.stroke
         clip: true
+        Canvas {
+            id: artAura
+            visible: art.glowing
+            anchors.fill: parent
+            onWidthChanged: if (visible) requestPaint()
+            onHeightChanged: if (visible) requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            Connections {
+                target: art
+                function onAuraColorChanged() { if (artAura.visible) artAura.requestPaint() }
+            }
+            onPaint: {
+                var ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                var cx = width / 2, cy = height / 2;
+                var r = Math.max(width, height) * 0.72;
+                var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+                g.addColorStop(0.0, win.hexWithAlpha(art.auraColor, 0.34));
+                g.addColorStop(0.55, win.hexWithAlpha(art.auraColor, 0.12));
+                g.addColorStop(1.0, win.hexWithAlpha(art.auraColor, 0.0));
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, width, height);
+            }
+        }
+        Rectangle {
+            x: 6; y: 1
+            width: Math.max(0, parent.width - 12)
+            height: 1
+            color: art.glowing ? art.auraColor : win.colors.accentSoft
+            opacity: art.glowing ? 0.45 : 0.16
+        }
         Image {
             id: portrait
             anchors.fill: parent
-            anchors.margins: 3
+            anchors.margins: 4
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true
@@ -337,8 +456,9 @@ ApplicationWindow {
             visible: portrait.status !== Image.Ready
             text: art.placeholder
             font.pixelSize: art.pixels > 100 ? 18 : 10
-            color: win.colors.muted
+            color: art.glowing ? art.auraColor : win.colors.muted
             font.bold: true
+            font.letterSpacing: 1
         }
     }
 
@@ -434,13 +554,35 @@ ApplicationWindow {
         signal clicked()
         width: parent.width
         height: 40
-        radius: 8
+        radius: 9
         color: win.page === label ? win.colors.navActive : hover.containsMouse ? win.colors.navHover : "transparent"
+        border.width: win.page === label ? 1 : 0
+        border.color: win.page === label ? win.tintAlpha(win.colors.accent, 0.42) : "transparent"
+        scale: hover.pressed ? 0.985 : 1.0
         Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 170 : 0 } }
-        Rectangle { width: 3; height: parent.height - 16; anchors.verticalCenter: parent.verticalCenter; color: win.accent; visible: win.page === nav.label; radius: 2 }
+        Behavior on scale { NumberAnimation { duration: backend.animationsEnabled ? 90 : 0; easing.type: Easing.OutCubic } }
+        clip: true
+        Rectangle {
+            visible: win.page === nav.label
+            anchors.fill: parent
+            radius: 9
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: win.tintAlpha(win.colors.accent, 0.24) }
+                GradientStop { position: 0.65; color: win.tintAlpha(win.colors.accent, 0.06) }
+                GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accent, 0.0) }
+            }
+        }
+        Rectangle {
+            x: 0; width: 3; height: parent.height - 14
+            anchors.verticalCenter: parent.verticalCenter
+            color: win.accent
+            visible: win.page === nav.label
+            radius: 2
+        }
         Row {
             anchors.verticalCenter: parent.verticalCenter
-            x: 12
+            x: 13
             spacing: 12
             MiniGlyph { width: 18; height: 18; kind: nav.iconName; tint: win.page === nav.label ? win.colors.accentSoft : win.colors.muted; anchors.verticalCenter: parent.verticalCenter }
             Text { text: nav.label; color: win.page === nav.label ? win.colors.text : win.colors.muted; font.pixelSize: 13; font.weight: win.page === nav.label ? Font.DemiBold : Font.Normal }
@@ -523,13 +665,15 @@ ApplicationWindow {
             x: parent.width - 52
             anchors.verticalCenter: parent.verticalCenter
             radius: 11
-            color: backend.options[option.keyName] ? win.accent : "#434b57"
+            color: backend.options[option.keyName] ? win.accent : win.colors.button
+            border.width: 1
+            border.color: backend.options[option.keyName] ? win.colors.accentSoft : win.colors.stroke
             Rectangle {
                 width: 16; height: 16; radius: 8
                 x: backend.options[option.keyName] ? 19 : 3
-                y: 3
-                color: "white"
-                Behavior on x { NumberAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
+                y: 2
+                color: "#ffffff"
+                Behavior on x { NumberAnimation { duration: backend.animationsEnabled ? 160 : 0; easing.type: Easing.OutCubic } }
             }
         }
         MouseArea { id: pointer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.toggleOption(option.keyName) }
@@ -551,8 +695,34 @@ ApplicationWindow {
         Rectangle {
             Layout.preferredWidth: 252
             Layout.fillHeight: true
-            color: win.colors.sidebar
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: win.colors.sidebar }
+                GradientStop { position: 1.0; color: Qt.darker(win.colors.background, 1.15) }
+            }
             border.color: win.colors.stroke
+            clip: true
+            Canvas {
+                id: sidebarGlow
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 150
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: win
+                    function onColorsChanged() { sidebarGlow.requestPaint() }
+                }
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    var g = ctx.createRadialGradient(48, 48, 6, 48, 48, 130);
+                    g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.24));
+                    g.addColorStop(0.6, win.hexWithAlpha(win.colors.glow, 0.06));
+                    g.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, 0, width, height);
+                }
+            }
             Flickable {
                 FastWheel { }
                 ScrollBar.vertical: QuickScrollBar {  }
@@ -569,24 +739,43 @@ ApplicationWindow {
                 spacing: 4
                 Row {
                     width: parent.width
-                    height: 60
+                    height: 64
                     spacing: 12
-                    Image {
-                        width: 40; height: 40
+                    Rectangle {
+                        width: 44; height: 44
+                        radius: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        source: "assets/app_icon.png"
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                            GradientStop { position: 1.0; color: win.colors.background }
+                        }
+                        border.width: 1.5
+                        border.color: win.tintAlpha(win.colors.accent, 0.85)
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            source: "assets/app_icon.png"
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                        }
                     }
                     Column {
-                        width: parent.width - 52
+                        width: parent.width - 56
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 5
-                        Text { text: "DBD Randomizer"; color: win.colors.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-                        Text { text: "QT QUICK • STABLE 3.2.3"; color: win.colors.muted; font.pixelSize: 10 }
+                        spacing: 4
+                        Text { text: "DBD Randomizer"; color: win.colors.text; font.pixelSize: 16; font.weight: Font.Bold }
+                        Text { text: "QT QUICK • STABLE 3.3.0"; color: win.colors.accentSoft; font.pixelSize: 10; font.weight: Font.DemiBold }
                     }
                 }
-                Rectangle { width: parent.width; height: 1; color: win.colors.stroke }
+                Rectangle {
+                    width: parent.width; height: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: win.tintAlpha(win.colors.accent, 0.65) }
+                        GradientStop { position: 0.6; color: win.colors.stroke }
+                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.stroke, 0.0) }
+                    }
+                }
                 Item { height: 12 }
                 NavItem { ordinal: 1; label: "Билд"; iconName: "dice"; onClicked: win.page = label }
                 NavItem { ordinal: 2; label: "Конструктор"; iconName: "builder"; onClicked: win.page = label }
@@ -607,12 +796,21 @@ ApplicationWindow {
                 UiButton { width: parent.width; label: "Копировать билд"; onClicked: backend.copyBuild() }
                 Item { height: 10 }
                 Rectangle {
-                    width: parent.width; height: 62; radius: 8
-                    color: win.colors.surface
+                    width: parent.width; height: 64; radius: 10
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                        GradientStop { position: 1.0; color: win.colors.surface }
+                    }
                     border.color: win.colors.stroke
+                    clip: true
+                    Rectangle {
+                        x: 0; y: 0; width: parent.width; height: 2
+                        color: win.colors.accent
+                        opacity: 0.72
+                    }
                     Column {
-                        x: 12; y: 10; spacing: 6
-                        Text { text: "Мастерская билдов"; color: win.colors.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        x: 12; y: 12; spacing: 5
+                        Text { text: "Мастерская билдов"; color: win.colors.text; font.pixelSize: 12; font.weight: Font.Bold }
                         Text { text: "Навыки · внешность · испытания"; color: win.colors.muted; font.pixelSize: 10 }
                     }
                 }
@@ -624,8 +822,52 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             color: win.color
+            clip: true
+            Canvas {
+                id: entityBackdrop
+                anchors.fill: parent
+                z: 0
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: win
+                    function onColorsChanged() { entityBackdrop.requestPaint() }
+                }
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    // Primary upper-right Entity spotlight
+                    var g1 = ctx.createRadialGradient(width * 0.82, height * 0.06, 20,
+                                                      width * 0.82, height * 0.06, Math.max(width, height) * 0.58);
+                    g1.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.14));
+                    g1.addColorStop(0.45, win.hexWithAlpha(win.colors.glow, 0.04));
+                    g1.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
+                    ctx.fillStyle = g1;
+                    ctx.fillRect(0, 0, width, height);
+                    // Secondary softer center-top mist wash
+                    var g2 = ctx.createRadialGradient(width * 0.30, height * 0.02, 10,
+                                                      width * 0.30, height * 0.02, Math.max(width, height) * 0.42);
+                    g2.addColorStop(0.0, win.hexWithAlpha(win.colors.chartAlt, 0.07));
+                    g2.addColorStop(1.0, win.hexWithAlpha(win.colors.chartAlt, 0.0));
+                    ctx.fillStyle = g2;
+                    ctx.fillRect(0, 0, width, height);
+                    // Subtle Entity diagonal slash texture in upper corner
+                    ctx.save();
+                    ctx.strokeStyle = win.hexWithAlpha(win.colors.accentSoft, 0.045);
+                    ctx.lineWidth = 1.5;
+                    for (var i = 0; i < 4; ++i) {
+                        var sx = width - 40 - i * 44;
+                        ctx.beginPath();
+                        ctx.moveTo(sx, 0);
+                        ctx.lineTo(sx - 150, 210);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+            }
             RowLayout {
                 anchors.fill: parent
+                z: 1
                 spacing: 0
                 Flickable {
                     FastWheel { }
@@ -670,19 +912,34 @@ ApplicationWindow {
                             width: parent.width; spacing: 16
                             Text {
                                 text: win.page === "Билд" ? "Генератор билдов" : win.page
-                                width: parent.width - 112
-                                font.pixelSize: 29
-                                font.weight: Font.DemiBold
+                                width: parent.width - 122
+                                font.pixelSize: 30
+                                font.weight: Font.Bold
                                 color: win.colors.text
                                 elide: Text.ElideRight
                             }
-                            Text {
-                                text: "DBD / 3.2"
-                                width: 96
-                                horizontalAlignment: Text.AlignRight
+                            Rectangle {
+                                width: 106; height: 28; radius: 14
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: 11
-                                color: win.colors.muted
+                                color: win.colors.navActive
+                                border.width: 1
+                                border.color: win.tintAlpha(win.colors.accent, 0.6)
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Rectangle {
+                                        width: 7; height: 7; radius: 4
+                                        color: win.colors.accent
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    Text {
+                                        text: "DBD / 3.3"
+                                        font.pixelSize: 11
+                                        font.weight: Font.Bold
+                                        color: win.colors.accentSoft
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
                             }
                         }
                         Text {
@@ -694,7 +951,15 @@ ApplicationWindow {
                             wrapMode: Text.Wrap
                             color: win.colors.muted
                         }
-                        Rectangle { width: parent.width; height: 1; color: win.stroke }
+                        Rectangle {
+                            width: parent.width; height: 1
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: win.colors.accent }
+                                GradientStop { position: 0.35; color: win.stroke }
+                                GradientStop { position: 1.0; color: win.tintAlpha(win.stroke, 0.0) }
+                            }
+                        }
                         Column {
                             visible: win.page === "Билд"
                             width: parent.width
@@ -731,14 +996,27 @@ ApplicationWindow {
                                 id: rotationPanel
                                 width: parent.width
                                 height: Math.max(168, rotationBody.implicitHeight + 24)
-                                radius: 13
-                                color: win.colors.panel
+                                radius: 14
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                    GradientStop { position: 1.0; color: win.colors.panel }
+                                }
                                 border.width: 1
-                                border.color: backend.rotationEnabled ? win.colors.accent : win.stroke
+                                border.color: backend.rotationEnabled ? win.tintAlpha(win.colors.accent, 0.85) : win.stroke
+                                clip: true
+                                Rectangle {
+                                    visible: backend.rotationEnabled
+                                    x: 0; y: 0; width: parent.width; height: 2
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: win.colors.accent }
+                                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accent, 0.0) }
+                                    }
+                                }
                                 Column {
                                     id: rotationBody
-                                    x: 12; y: 12
-                                    width: parent.width - 24
+                                    x: 14; y: 12
+                                    width: parent.width - 28
                                     spacing: 9
                                     Row {
                                         width: parent.width
@@ -751,10 +1029,15 @@ ApplicationWindow {
                                             font.letterSpacing: 1
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
-                                        Item { width: 1; height: 1 }
+                                        Rectangle {
+                                            width: 8; height: 8; radius: 4
+                                            color: backend.rotationEnabled ? win.colors.accent : win.colors.muted
+                                            opacity: backend.rotationEnabled ? 1.0 : 0.45
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
                                         Text {
                                             text: backend.rotationEnabled ? "Ротация активна" : "Обычный"
-                                            color: backend.rotationEnabled ? win.colors.accentSoft : "#8493a5"
+                                            color: backend.rotationEnabled ? win.colors.accentSoft : win.colors.muted
                                             font.pixelSize: 10
                                             font.bold: true
                                             anchors.verticalCenter: parent.verticalCenter
@@ -815,47 +1098,173 @@ ApplicationWindow {
                                 objectName: "generatedHero"
                                 width: parent.width
                                 height: Math.max(170, heroBody.implicitHeight + 36)
-                                radius: 12
-                                color: win.colors.surface
-                                border.color: win.colors.stroke
+                                radius: 16
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                    GradientStop { position: 1.0; color: win.colors.surface }
+                                }
+                                border.width: 1
+                                border.color: win.tintAlpha(win.colors.accent, 0.55)
+                                clip: true
+                                Canvas {
+                                    id: heroSpotlight
+                                    anchors.fill: parent
+                                    onWidthChanged: requestPaint()
+                                    onHeightChanged: requestPaint()
+                                    Connections {
+                                        target: win
+                                        function onColorsChanged() { heroSpotlight.requestPaint() }
+                                    }
+                                    onPaint: {
+                                        var ctx = getContext("2d");
+                                        ctx.clearRect(0, 0, width, height);
+                                        // Intense Entity halo behind the portrait
+                                        var g = ctx.createRadialGradient(84, height * 0.5, 10, 84, height * 0.5, 220);
+                                        g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.30));
+                                        g.addColorStop(0.45, win.hexWithAlpha(win.colors.glow, 0.10));
+                                        g.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
+                                        ctx.fillStyle = g;
+                                        ctx.fillRect(0, 0, width, height);
+                                        // Subtle right-side bloodweb slash lines
+                                        ctx.save();
+                                        ctx.strokeStyle = win.hexWithAlpha(win.colors.accentSoft, 0.09);
+                                        ctx.lineWidth = 1.5;
+                                        for (var i = 0; i < 3; ++i) {
+                                            var rx = width - 16 - i * 32;
+                                            ctx.beginPath();
+                                            ctx.moveTo(rx, 0);
+                                            ctx.lineTo(rx - 90, height);
+                                            ctx.stroke();
+                                        }
+                                        // Subtle top-right corner bracket
+                                        ctx.strokeStyle = win.hexWithAlpha(win.colors.accent, 0.45);
+                                        ctx.lineWidth = 2;
+                                        ctx.beginPath();
+                                        ctx.moveTo(width - 26, 12);
+                                        ctx.lineTo(width - 12, 12);
+                                        ctx.lineTo(width - 12, 26);
+                                        ctx.stroke();
+                                        ctx.restore();
+                                    }
+                                }
                                 Rectangle {
-                                    x: 0; y: 18; width: 3; height: parent.height - 36
+                                    x: 0; y: 0; width: parent.width; height: 2
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: win.colors.accent }
+                                        GradientStop { position: 0.55; color: win.tintAlpha(win.colors.accentSoft, 0.35) }
+                                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accentSoft, 0.0) }
+                                    }
+                                }
+                                Rectangle {
+                                    x: 0; y: 16; width: 4; height: parent.height - 32
                                     radius: 2; color: win.colors.accent
+                                }
+                                Rectangle {
+                                    id: heroFlash
+                                    anchors.fill: parent
+                                    radius: 16
+                                    color: win.colors.accentSoft
+                                    opacity: 0
+                                }
+                                ParallelAnimation {
+                                    id: heroReveal
+                                    running: false
+                                    NumberAnimation {
+                                        target: heroFlash
+                                        property: "opacity"
+                                        from: 0.24; to: 0.0
+                                        duration: backend.animationsEnabled ? 360 : 0
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        target: generatedHero
+                                        property: "scale"
+                                        from: 0.985; to: 1.0
+                                        duration: backend.animationsEnabled ? 220 : 0
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Connections {
+                                    target: backend
+                                    function onBuildRevisionChanged() {
+                                        if (backend.animationsEnabled)
+                                            heroReveal.restart()
+                                        else {
+                                            heroReveal.stop()
+                                            heroFlash.opacity = 0
+                                            generatedHero.scale = 1
+                                        }
+                                    }
                                 }
                                 Row {
                                     id: heroBody
-                                    x: 20; y: 18
-                                    width: parent.width - 40
-                                    spacing: 20
-                                    ArtThumb { pixels: 116; iconKey: backend.detail.char; placeholder: "DBD" }
+                                    x: 22; y: 18
+                                    width: parent.width - 44
+                                    spacing: 22
+                                    ArtThumb { pixels: 116; iconKey: backend.detail.char; placeholder: "DBD"; glowing: true }
                                     Column {
-                                        width: parent.width - 136
+                                        width: parent.width - 138
                                         spacing: 10
-                                        Text {
-                                            text: backend.role === "killer" ? "Убийца" : "Выживший"
-                                            color: win.colors.accentSoft
-                                            font.pixelSize: 11; font.weight: Font.DemiBold
+                                        Rectangle {
+                                            height: 24
+                                            width: roleBadgeRow.implicitWidth + 18
+                                            radius: 12
+                                            color: win.colors.navActive
+                                            border.width: 1
+                                            border.color: win.tintAlpha(win.colors.accent, 0.72)
+                                            Row {
+                                                id: roleBadgeRow
+                                                anchors.centerIn: parent
+                                                spacing: 6
+                                                Rectangle {
+                                                    width: 6; height: 6; radius: 3
+                                                    color: win.colors.accent
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                                Text {
+                                                    text: backend.role === "killer" ? "УБИЙЦА" : "ВЫЖИВШИЙ"
+                                                    color: win.colors.accentSoft
+                                                    font.pixelSize: 10; font.weight: Font.Bold
+                                                    font.letterSpacing: 1
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                            }
                                         }
                                         Text {
                                             text: backend.detail.char || "Персонаж ещё не выбран"
                                             width: parent.width; wrapMode: Text.Wrap
-                                            color: win.colors.text; font.pixelSize: 23
-                                            font.weight: Font.DemiBold
+                                            color: win.colors.text; font.pixelSize: 25
+                                            font.weight: Font.Bold
                                         }
-                                        Row {
-                                            width: parent.width; spacing: 12
-                                            ArtThumb { pixels: 44; iconKey: backend.detail.power; placeholder: "ITEM" }
-                                            Column {
-                                                width: parent.width - 56
-                                                spacing: 5
-                                                Text {
-                                                    text: backend.role === "killer" ? "Способность" : "Предмет"
-                                                    color: win.colors.muted; font.pixelSize: 11
-                                                }
-                                                Text {
-                                                    text: backend.detail.power || "Не выбрано"
-                                                    width: parent.width; wrapMode: Text.Wrap
-                                                    color: win.colors.text; font.pixelSize: 13
+                                        Rectangle {
+                                            width: parent.width
+                                            height: powerInner.implicitHeight + 14
+                                            radius: 10
+                                            color: Qt.rgba(0, 0, 0, 0.28)
+                                            border.width: 1
+                                            border.color: win.colors.stroke
+                                            Row {
+                                                id: powerInner
+                                                x: 8; y: 7
+                                                width: parent.width - 16
+                                                spacing: 12
+                                                ArtThumb { pixels: 44; iconKey: backend.detail.power; placeholder: "ITEM"; glowing: !!backend.detail.power }
+                                                Column {
+                                                    width: parent.width - 56
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    spacing: 3
+                                                    Text {
+                                                        text: backend.role === "killer" ? "СПОСОБНОСТЬ" : "ПРЕДМЕТ"
+                                                        color: win.colors.muted; font.pixelSize: 10
+                                                        font.bold: true; font.letterSpacing: 0.8
+                                                    }
+                                                    Text {
+                                                        text: backend.detail.power || "Не выбрано"
+                                                        width: parent.width; wrapMode: Text.Wrap
+                                                        color: win.colors.text; font.pixelSize: 13
+                                                        font.weight: Font.DemiBold
+                                                    }
                                                 }
                                             }
                                         }
@@ -863,38 +1272,75 @@ ApplicationWindow {
                                             text: backend.detail["class"] || ""
                                             visible: !!text
                                             width: parent.width; wrapMode: Text.Wrap
-                                            color: win.colors.muted; font.pixelSize: 12
+                                            color: win.colors.accentSoft; font.pixelSize: 12
+                                            font.weight: Font.DemiBold
                                         }
                                     }
                                 }
                             }
                             Rectangle {
                                 id: rolledSkinCard
+                                property color rarityTint: win.rarityColor(backend.detail.skinRarity)
                                 visible: backend.detail.hasBuild
                                 width: parent.width
-                                height: backend.detail.hasSkin ? 144 : 95
-                                radius: 12
-                                color: win.colors.panel
-                                border.color: win.colors.stroke
+                                height: backend.detail.hasSkin ? 148 : 98
+                                radius: 14
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                    GradientStop { position: 1.0; color: win.colors.panel }
+                                }
+                                border.width: 1
+                                border.color: backend.detail.hasSkin ? win.tintAlpha(rarityTint, 0.55) : win.colors.stroke
+                                clip: true
+                                Rectangle {
+                                    visible: !!backend.detail.hasSkin
+                                    x: 0; y: 14; width: 4; height: parent.height - 28
+                                    radius: 2; color: rolledSkinCard.rarityTint
+                                }
                                 Row {
                                     anchors.fill: parent
-                                    anchors.margins: 12
+                                    anchors.margins: 14
+                                    anchors.leftMargin: backend.detail.hasSkin ? 18 : 14
                                     spacing: 14
                                     ArtThumb {
                                         pixels: backend.detail.hasSkin ? 116 : 68
                                         iconKey: backend.detail.skinImageKey || ""
                                         placeholder: "SKIN"
+                                        glowing: !!backend.detail.hasSkin
+                                        auraColor: rolledSkinCard.rarityTint
                                     }
                                     Column {
-                                        width: parent.width - (backend.detail.hasSkin ? 132 : 84)
+                                        width: parent.width - (backend.detail.hasSkin ? 136 : 86)
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 7
-                                        Text {
-                                            text: "Выбранная внешность"
-                                            color: win.colors.accentSoft
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            font.letterSpacing: 1
+                                        Row {
+                                            spacing: 8
+                                            Text {
+                                                text: "Выбранная внешность"
+                                                color: win.colors.accentSoft
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                font.letterSpacing: 1
+                                                anchors.verticalCenter: parent.verticalCenter
+                                            }
+                                            Rectangle {
+                                                visible: !!backend.detail.hasSkin && !!backend.detail.skinRarity
+                                                height: 20
+                                                width: rarityLabel.implicitWidth + 14
+                                                radius: 10
+                                                color: win.tintAlpha(rolledSkinCard.rarityTint, 0.18)
+                                                border.width: 1
+                                                border.color: win.tintAlpha(rolledSkinCard.rarityTint, 0.65)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                Text {
+                                                    id: rarityLabel
+                                                    anchors.centerIn: parent
+                                                    text: String(backend.detail.skinRarity || "").toUpperCase()
+                                                    color: rolledSkinCard.rarityTint
+                                                    font.pixelSize: 9
+                                                    font.bold: true
+                                                }
+                                            }
                                         }
                                         Text {
                                             text: backend.detail.skin || "Скин не выбран"
@@ -967,9 +1413,15 @@ ApplicationWindow {
                                                 property var addonInfo: modelData
                                                 width: (parent.width - 10) / 2
                                                 height: Math.max(91, addonTextColumn.implicitHeight + 18)
-                                                radius: 10
-                                                color: win.colors.button
-                                                border.color: addonInfo.disabled ? "#a35d5b" : win.colors.stroke
+                                                radius: 12
+                                                gradient: Gradient {
+                                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                                    GradientStop { position: 1.0; color: win.colors.button }
+                                                }
+                                                border.width: 1
+                                                border.color: addonInfo.disabled ? "#ef4444" :
+                                                              addonHover.containsMouse && addonInfo.filled ? win.colors.accent : win.colors.stroke
+                                                Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
                                                 Row {
                                                     anchors.fill: parent
                                                     anchors.margins: 9
@@ -978,6 +1430,7 @@ ApplicationWindow {
                                                         pixels: 64
                                                         iconKey: addonCard.addonInfo.filled ? addonCard.addonInfo.raw : ""
                                                         placeholder: "ADD"
+                                                        glowing: !!addonCard.addonInfo.filled && !addonCard.addonInfo.disabled
                                                     }
                                                     Column {
                                                         id: addonTextColumn
@@ -1027,17 +1480,27 @@ ApplicationWindow {
                             }
                             Rectangle {
                                 id: challengeCard
+                                property color diffTint: win.difficultyColor(backend.detail.challengeDifficulty)
                                 visible: !!backend.detail.challenge
                                 width: parent.width
                                 height: Math.max(166, challengeContent.implicitHeight + 28)
-                                radius: 12
-                                color: win.colors.panel
-                                border.color: win.colors.stroke
+                                radius: 14
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                    GradientStop { position: 1.0; color: win.colors.panel }
+                                }
+                                border.width: 1
+                                border.color: win.tintAlpha(diffTint, 0.45)
+                                clip: true
+                                Rectangle {
+                                    x: 0; y: 14; width: 4; height: parent.height - 28
+                                    radius: 2; color: challengeCard.diffTint
+                                }
                                 Column {
                                     id: challengeContent
-                                    x: 15
+                                    x: 18
                                     y: 14
-                                    width: parent.width - 30
+                                    width: parent.width - 34
                                     spacing: 10
                                     Row {
                                         width: parent.width
@@ -1050,8 +1513,27 @@ ApplicationWindow {
                                             font.letterSpacing: 1
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
+                                        Rectangle {
+                                            visible: !!backend.detail.challengeDifficulty
+                                            height: 20
+                                            width: diffPillText.implicitWidth + 14
+                                            radius: 10
+                                            color: win.tintAlpha(challengeCard.diffTint, 0.18)
+                                            border.width: 1
+                                            border.color: win.tintAlpha(challengeCard.diffTint, 0.65)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            Text {
+                                                id: diffPillText
+                                                anchors.centerIn: parent
+                                                text: String(backend.detail.challengeDifficulty || "").toUpperCase()
+                                                color: challengeCard.diffTint
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                            }
+                                        }
                                         Text {
-                                            text: backend.detail.challengeDifficulty ? "· " + backend.detail.challengeDifficulty.toUpperCase() + (backend.detail.challengeTheme ? " · " + backend.detail.challengeTheme.toUpperCase() : "") : ""
+                                            visible: !!backend.detail.challengeTheme
+                                            text: String(backend.detail.challengeTheme || "").toUpperCase()
                                             color: win.colors.muted
                                             font.pixelSize: 10
                                             font.bold: true
@@ -1137,32 +1619,54 @@ ApplicationWindow {
                                         id: card
                                         property int slotIndex: index
                                         property var perkInfo: backend.perks[index]
+                                        property color cardTint: card.perkInfo.locked ? "#f59e0b" : win.colors.accent
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 242
-                                        radius: 14
-                                        color: win.colors.panel
-                                        border.width: 1
-                                        border.color: card.perkInfo.locked ? win.colors.accent :
-                                                       cardHover.containsMouse ? win.colors.inputStroke : win.colors.stroke
+                                        Layout.preferredHeight: 262
+                                        radius: 16
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                            GradientStop { position: 1.0; color: win.colors.panel }
+                                        }
+                                        border.width: card.perkInfo.locked ? 1.5 : 1
+                                        border.color: card.perkInfo.locked ? "#f59e0b" :
+                                                       cardHover.containsMouse ? win.colors.accent : win.colors.stroke
                                         Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
                                         clip: true
 
                                         Rectangle {
                                             width: 4; height: parent.height
-                                            color: win.colors.accent
+                                            color: "#f59e0b"
                                             visible: card.perkInfo.locked
                                         }
                                         Rectangle {
-                                            x: 4; y: 0; width: parent.width - 4; height: 35
-                                            color: win.colors.button
+                                            x: 0; y: 0; width: parent.width; height: 2
+                                            color: card.cardTint
+                                            opacity: card.perkInfo.locked ? 0.95 : (cardHover.containsMouse ? 0.72 : 0.25)
+                                            Behavior on opacity { NumberAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
                                         }
-                                        Text {
-                                            x: 15; y: 11
-                                            text: "Слот " + (card.slotIndex + 1)
-                                            color: win.colors.muted
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                            font.letterSpacing: 1
+                                        Rectangle {
+                                            x: card.perkInfo.locked ? 4 : 0; y: 0
+                                            width: parent.width - (card.perkInfo.locked ? 4 : 0)
+                                            height: 36
+                                            color: Qt.rgba(0, 0, 0, 0.28)
+                                        }
+                                        Rectangle {
+                                            x: 12; y: 8
+                                            height: 20
+                                            width: slotBadgeText.implicitWidth + 14
+                                            radius: 10
+                                            color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.20) : win.colors.button
+                                            border.width: 1
+                                            border.color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.70) : win.colors.stroke
+                                            Text {
+                                                id: slotBadgeText
+                                                anchors.centerIn: parent
+                                                text: "СЛОТ " + (card.slotIndex + 1)
+                                                color: card.perkInfo.locked ? "#fde68a" : win.colors.muted
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                font.letterSpacing: 0.8
+                                            }
                                         }
                                         UiButton {
                                             width: Math.min(126, card.width * 0.54)
@@ -1170,43 +1674,106 @@ ApplicationWindow {
                                             anchors.right: parent.right
                                             anchors.rightMargin: 8
                                             y: 4
-                                            primary: card.perkInfo.locked
+                                            gold: card.perkInfo.locked
                                             label: card.perkInfo.locked ? "ЗАКРЕПЛЁН" : "ЗАКРЕПИТЬ"
                                             onClicked: backend.toggleLock(card.slotIndex)
                                         }
-                                        Rectangle {
-                                            x: (parent.width - 102) / 2
-                                            y: 41
-                                            width: 102; height: 93
-                                            radius: 13
-                                            color: win.colors.button
-                                            border.color: win.colors.stroke
+                                        // Authentic DBD rotated diamond perk medallion with soft aura glow.
+                                        Item {
+                                            id: diamondWrap
+                                            x: (parent.width - 116) / 2
+                                            y: 42
+                                            width: 116; height: 110
+                                            scale: cardHover.containsMouse ? 1.06 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: backend.animationsEnabled ? 150 : 0; easing.type: Easing.OutCubic } }
+                                            Canvas {
+                                                id: perkDiamondCanvas
+                                                anchors.fill: parent
+                                                onWidthChanged: requestPaint()
+                                                onHeightChanged: requestPaint()
+                                                Connections {
+                                                    target: win
+                                                    function onColorsChanged() { perkDiamondCanvas.requestPaint() }
+                                                }
+                                                Connections {
+                                                    target: card
+                                                    function onCardTintChanged() { perkDiamondCanvas.requestPaint() }
+                                                    function onPerkInfoChanged() { perkDiamondCanvas.requestPaint() }
+                                                }
+                                                Connections {
+                                                    target: cardHover
+                                                    function onContainsMouseChanged() { perkDiamondCanvas.requestPaint() }
+                                                }
+                                                onPaint: {
+                                                    var ctx = getContext("2d");
+                                                    ctx.clearRect(0, 0, width, height);
+                                                    var cx = width / 2, cy = height / 2;
+                                                    var rad = Math.min(width, height) * 0.45;
+                                                    var tint = card.perkInfo.locked ? "#f59e0b" : win.colors.glow;
+                                                    // Soft radial Entity/Bloodweb aura behind diamond
+                                                    var glowAlpha = card.perkInfo.filled ? (cardHover.containsMouse ? 0.42 : 0.25) : 0.08;
+                                                    var g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad * 1.18);
+                                                    g.addColorStop(0.0, win.hexWithAlpha(tint, glowAlpha));
+                                                    g.addColorStop(0.55, win.hexWithAlpha(tint, glowAlpha * 0.35));
+                                                    g.addColorStop(1.0, win.hexWithAlpha(tint, 0.0));
+                                                    ctx.fillStyle = g;
+                                                    ctx.fillRect(0, 0, width, height);
+                                                    // Outer dark diamond fill
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(cx, cy - rad);
+                                                    ctx.lineTo(cx + rad, cy);
+                                                    ctx.lineTo(cx, cy + rad);
+                                                    ctx.lineTo(cx - rad, cy);
+                                                    ctx.closePath();
+                                                    var dg = ctx.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
+                                                    dg.addColorStop(0.0, win.colors.surfaceHi);
+                                                    dg.addColorStop(0.5, win.colors.background);
+                                                    dg.addColorStop(1.0, win.hexWithAlpha(tint, card.perkInfo.filled ? 0.26 : 0.08));
+                                                    ctx.fillStyle = dg;
+                                                    ctx.fill();
+                                                    ctx.lineWidth = card.perkInfo.locked ? 2.4 : 1.8;
+                                                    ctx.strokeStyle = card.perkInfo.locked ? "#f59e0b" :
+                                                                      (cardHover.containsMouse ? win.colors.accentSoft : win.hexWithAlpha(win.colors.accent, 0.72));
+                                                    ctx.stroke();
+                                                    // Crisp inner hairline diamond
+                                                    var ir = rad - 6;
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(cx, cy - ir);
+                                                    ctx.lineTo(cx + ir, cy);
+                                                    ctx.lineTo(cx, cy + ir);
+                                                    ctx.lineTo(cx - ir, cy);
+                                                    ctx.closePath();
+                                                    ctx.lineWidth = 1;
+                                                    ctx.strokeStyle = win.hexWithAlpha(card.perkInfo.locked ? "#fde68a" : win.colors.accentSoft, 0.28);
+                                                    ctx.stroke();
+                                                }
+                                            }
                                             Image {
                                                 id: perkIcon
-                                                anchors.fill: parent
-                                                anchors.margins: 5
+                                                anchors.centerIn: parent
+                                                width: 82; height: 82
                                                 fillMode: Image.PreserveAspectFit
                                                 sourceSize.width: 204
-                                                sourceSize.height: 186
+                                                sourceSize.height: 204
                                                 source: backend.iconVersion >= 0 ? backend.iconPath(card.perkInfo.raw) : ""
                                                 asynchronous: true
                                                 smooth: true
                                             }
                                             Canvas {
                                                 anchors.centerIn: parent
-                                                width: 53; height: 53
+                                                width: 46; height: 46
                                                 visible: perkIcon.status !== Image.Ready
                                                 onPaint: {
                                                     var p = getContext("2d");
                                                     p.clearRect(0, 0, width, height);
-                                                    p.strokeStyle = "#aab8c8";
-                                                    p.lineWidth = 2.5;
+                                                    p.strokeStyle = win.colors.accentSoft;
+                                                    p.lineWidth = 2.2;
                                                     p.beginPath();
-                                                    p.moveTo(26, 3); p.lineTo(48, 25);
-                                                    p.lineTo(26, 49); p.lineTo(4, 25);
+                                                    p.moveTo(23, 3); p.lineTo(43, 23);
+                                                    p.lineTo(23, 43); p.lineTo(3, 23);
                                                     p.closePath();
-                                                    p.moveTo(26, 12); p.lineTo(26, 40);
-                                                    p.moveTo(13, 25); p.lineTo(39, 25);
+                                                    p.moveTo(23, 11); p.lineTo(23, 35);
+                                                    p.moveTo(11, 23); p.lineTo(35, 23);
                                                     p.stroke();
                                                 }
                                             }
@@ -1221,13 +1788,13 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
-                                            x: 14; y: 141
+                                            x: 14; y: 158
                                             width: parent.width - 28
-                                            height: 37
+                                            height: 40
                                             text: card.perkInfo.name
-                                            color: card.perkInfo.filled ? win.colors.text : "#8693a3"
+                                            color: card.perkInfo.filled ? win.colors.text : win.colors.muted
                                             font.pixelSize: 14
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Bold
                                             horizontalAlignment: Text.AlignHCenter
                                             wrapMode: Text.Wrap
                                             elide: Text.ElideRight
@@ -1235,12 +1802,12 @@ ApplicationWindow {
                                         }
                                         Row {
                                             x: 12
-                                            y: 189
+                                            y: 208
                                             width: parent.width - 24
                                             spacing: 8
                                             UiButton {
                                                 width: (parent.width - 8) / 2
-                                                height: 36
+                                                height: 38
                                                 label: "ПОДРОБНО"
                                                 onClicked: {
                                                     perkPopup.info = backend.perkInfo(card.slotIndex);
@@ -1249,10 +1816,17 @@ ApplicationWindow {
                                             }
                                             UiButton {
                                                 width: (parent.width - 8) / 2
-                                                height: 36
+                                                height: 38
                                                 label: "ПЕРЕБРОС"
                                                 onClicked: backend.reroll(card.slotIndex)
                                             }
+                                        }
+                                        Rectangle {
+                                            id: perkFlash
+                                            anchors.fill: parent
+                                            radius: 16
+                                            color: card.cardTint
+                                            opacity: 0
                                         }
                                         MouseArea {
                                             id: cardHover
@@ -1263,12 +1837,12 @@ ApplicationWindow {
                                         SequentialAnimation {
                                             id: perkReveal
                                             running: false
-                                            PauseAnimation { duration: backend.animationsEnabled ? card.slotIndex * 85 : 0 }
+                                            PauseAnimation { duration: backend.animationsEnabled ? card.slotIndex * 75 : 0 }
                                             ParallelAnimation {
                                                 NumberAnimation {
                                                     target: card
                                                     property: "opacity"
-                                                    from: 0.2
+                                                    from: 0.15
                                                     to: 1
                                                     duration: backend.animationsEnabled ? 260 : 0
                                                     easing.type: Easing.OutCubic
@@ -1276,10 +1850,18 @@ ApplicationWindow {
                                                 NumberAnimation {
                                                     target: card
                                                     property: "scale"
-                                                    from: 0.985
-                                                     to: 1
-                                                     duration: backend.animationsEnabled ? 150 : 0
-                                                     easing.type: Easing.OutCubic
+                                                    from: 0.94
+                                                    to: 1
+                                                    duration: backend.animationsEnabled ? 240 : 0
+                                                    easing.type: Easing.OutBack
+                                                }
+                                                NumberAnimation {
+                                                    target: perkFlash
+                                                    property: "opacity"
+                                                    from: 0.28
+                                                    to: 0.0
+                                                    duration: backend.animationsEnabled ? 340 : 0
+                                                    easing.type: Easing.OutCubic
                                                 }
                                             }
                                         }
@@ -1292,6 +1874,7 @@ ApplicationWindow {
                                                     perkReveal.stop()
                                                     card.opacity = 1
                                                     card.scale = 1
+                                                    perkFlash.opacity = 0
                                                 }
                                             }
                                         }
@@ -2510,47 +3093,89 @@ ApplicationWindow {
                                 color: win.muted; font.pixelSize: 12
                             }
                             Text { text: "ЦВЕТОВЫЕ ТЕМЫ"; color: win.colors.text; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1 }
-                            Row {
-                                width: parent.width; spacing: 10
+                            GridLayout {
+                                width: parent.width
+                                columns: 3
+                                rowSpacing: 12
+                                columnSpacing: 12
                                 Repeater {
                                     model: [
-                                        {key:"crimson", title:"CRIMSON", note:"Оригинальный красный", accent:"#ea5753", background:win.colors.surface},
-                                        {key:"frost", title:"FROST", note:"Холодный синий", accent:"#4298e5", background:"#172231"},
-                                        {key:"violet", title:"VIOLET", note:"Неоновый фиолетовый", accent:"#ad73dc", background:"#221d30"}
+                                        {key:"crimson", title:"BLOODWEB", note:"Обсидиан и алая паутина", accent:"#e63946", background:"#08090c", panel:"#171b25", darkInk:false},
+                                        {key:"frost", title:"FROST", note:"Ледяной туман и крио-сталь", accent:"#38bdf8", background:"#070b10", panel:"#161f2e", darkInk:true},
+                                        {key:"violet", title:"ENTITY VOID", note:"Бездна Сущности", accent:"#a855f7", background:"#0a0810", panel:"#1c172c", darkInk:false},
+                                        {key:"iridescent", title:"IRIDESCENT", note:"Ультра-редкий блеск", accent:"#ec4899", background:"#09080d", panel:"#1d1827", darkInk:false},
+                                        {key:"auric", title:"AURIC GOLD", note:"Золото Ауры и обсидиан", accent:"#f59e0b", background:"#0a0907", panel:"#201c16", darkInk:true}
                                     ]
                                     Rectangle {
                                         id: themeTile
                                         property var item: modelData
                                         property bool selected: backend.appearanceTheme === themeTile.item.key
-                                        width: (appearancePage.width - 20) / 3; height: 185
-                                        radius: 13
-                                        color: themeTile.item.background
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 198
+                                        radius: 14
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: themeTile.item.panel }
+                                            GradientStop { position: 1.0; color: themeTile.item.background }
+                                        }
                                         border.width: selected ? 2 : 1
-                                        border.color: selected ? themeTile.item.accent : win.stroke
-                                        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 190 : 0 } }
+                                        border.color: selected ? themeTile.item.accent : (tileHover.containsMouse ? win.tintAlpha(themeTile.item.accent, 0.55) : win.stroke)
+                                        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 180 : 0 } }
+                                        clip: true
                                         Rectangle {
-                                            x: 12; y: 13; width: parent.width - 24; height: 65
-                                            radius: 8; color: "#121923"
-                                            Rectangle { x: 10; y: 11; width: 19; height: 44; radius: 5; color: themeTile.item.accent }
+                                            x: 0; y: 0; width: parent.width; height: 2
+                                            color: themeTile.item.accent
+                                            opacity: themeTile.selected ? 1.0 : 0.35
+                                        }
+                                        Rectangle {
+                                            x: 12; y: 14; width: parent.width - 24; height: 74
+                                            radius: 9; color: themeTile.item.background
+                                            border.width: 1; border.color: win.tintAlpha(themeTile.item.accent, 0.25)
+                                            clip: true
+                                            // Mini sidebar bar
+                                            Rectangle { x: 8; y: 9; width: 16; height: 56; radius: 4; color: themeTile.item.panel }
+                                            Rectangle { x: 8; y: 15; width: 3; height: 18; radius: 1; color: themeTile.item.accent }
+                                            // Mini hero card
                                             Column {
-                                                x: 39; y: 12; spacing: 8
-                                                Rectangle { width: 60; height: 8; radius: 4; color: "#6b7b91" }
-                                                Rectangle { width: 80; height: 8; radius: 4; color: "#46586b" }
-                                                Rectangle { width: 51; height: 8; radius: 4; color: themeTile.item.accent }
+                                                x: 32; y: 12; spacing: 7
+                                                Rectangle { width: 58; height: 7; radius: 3; color: "#768294" }
+                                                Rectangle { width: 74; height: 6; radius: 3; color: "#434c5d" }
+                                                Rectangle { width: 46; height: 7; radius: 3; color: themeTile.item.accent }
+                                            }
+                                            // Mini rotated DBD perk diamond
+                                            Rectangle {
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 16
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 24; height: 24
+                                                rotation: 45
+                                                radius: 3
+                                                color: win.tintAlpha(themeTile.item.accent, 0.22)
+                                                border.width: 1.5
+                                                border.color: themeTile.item.accent
                                             }
                                         }
-                                        Text { x: 12; y: 86; text: themeTile.item.title; font.pixelSize: 14; font.bold: true; color: "white" }
-                                        Text { x: 12; y: 110; text: themeTile.item.note; width: parent.width - 24; font.pixelSize: 10; color: "#b6c2d2"; elide: Text.ElideRight }
+                                        Text { x: 14; y: 98; text: themeTile.item.title; font.pixelSize: 14; font.bold: true; color: "#f6f7fb"; font.letterSpacing: 0.6 }
+                                        Text { x: 14; y: 120; text: themeTile.item.note; width: parent.width - 28; font.pixelSize: 10; color: "#b6c2d2"; elide: Text.ElideRight }
                                         Rectangle {
-                                            x: 12; y: 140; width: parent.width - 24; height: 32
-                                            radius: 7; color: themeTile.selected ? themeTile.item.accent : "#344252"
+                                            x: 14; y: 150; width: parent.width - 28; height: 34
+                                            radius: 8
+                                            color: themeTile.selected ? themeTile.item.accent : win.colors.button
+                                            border.width: 1
+                                            border.color: themeTile.selected ? themeTile.item.accent : win.colors.stroke
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: themeTile.selected ? "ВЫБРАНО" : "ВЫБРАТЬ"
-                                                font.pixelSize: 11; font.bold: true; color: "white"
+                                                font.pixelSize: 11; font.bold: true
+                                                color: themeTile.selected ? (themeTile.item.darkInk ? "#111318" : "#ffffff") : win.colors.text
                                             }
                                         }
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setAppearanceTheme(themeTile.item.key) }
+                                        MouseArea {
+                                            id: tileHover
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.setAppearanceTheme(themeTile.item.key)
+                                        }
                                     }
                                 }
                             }
@@ -3224,8 +3849,11 @@ ApplicationWindow {
                 Rectangle {
                     Layout.preferredWidth: 320
                     Layout.fillHeight: true
-                    color: "#11161e"
-                    border.color: "#222b37"
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: win.colors.sidebar }
+                        GradientStop { position: 1.0; color: Qt.darker(win.colors.background, 1.12) }
+                    }
+                    border.color: win.colors.stroke
                     Flickable {
                         FastWheel { }
                         ScrollBar.vertical: QuickScrollBar {  }
@@ -3237,7 +3865,7 @@ ApplicationWindow {
                         Column {
                             id: settingsColumn
                             x: 19; y: 26; width: parent.width - 38; spacing: 13
-                        Text { text: "НАСТРОЙКИ"; color: "#edf1f5"; font.pixelSize: 16; font.bold: true }
+                        Text { text: "НАСТРОЙКИ"; color: win.colors.text; font.pixelSize: 16; font.bold: true; font.letterSpacing: 0.8 }
                         Text { text: "Тип генерации"; color: win.muted; font.pixelSize: 11 }
                         Repeater {
                             model: [
@@ -3247,10 +3875,13 @@ ApplicationWindow {
                                 { key: "general", label: "Общие" }
                             ]
                             Rectangle {
-                                width: parent.width; height: 38; radius: 8
-                                color: backend.mode === modelData.key ? "#35272d" : modeArea.containsMouse ? win.colors.button : "#1b212b"
-                                border.color: backend.mode === modelData.key ? win.accent : "#343e4a"
-                                Text { text: modelData.label; anchors.verticalCenter: parent.verticalCenter; x: 13; font.pixelSize: 12; color: "#e4e9ee" }
+                                width: parent.width; height: 38; radius: 9
+                                color: backend.mode === modelData.key ? win.colors.navActive : modeArea.containsMouse ? win.colors.buttonHover : win.colors.surface
+                                border.width: 1
+                                border.color: backend.mode === modelData.key ? win.accent : win.colors.stroke
+                                Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
+                                Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
+                                Text { text: modelData.label; anchors.verticalCenter: parent.verticalCenter; x: 13; font.pixelSize: 12; font.weight: backend.mode === modelData.key ? Font.DemiBold : Font.Normal; color: backend.mode === modelData.key ? win.colors.text : win.colors.muted }
                                 Rectangle { width: 7; height: 7; radius: 4; color: win.accent; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; visible: backend.mode === modelData.key }
                                 MouseArea { id: modeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.setMode(modelData.key) }
                             }
@@ -3368,13 +3999,19 @@ ApplicationWindow {
     Rectangle {
         anchors.bottom: parent.bottom
         width: parent.width; height: 30
-        color: "#121720"
-        border.color: "#28323d"
-        Text { anchors.left: parent.left; anchors.leftMargin: 19; anchors.verticalCenter: parent.verticalCenter; text: backend.status; color: "#9aa8ba"; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width - 45 }
+        color: win.colors.sidebar
+        Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: win.colors.stroke }
+        Rectangle {
+            x: 16; anchors.verticalCenter: parent.verticalCenter
+            width: 7; height: 7; radius: 4
+            color: win.colors.accent
+        }
+        Text { anchors.left: parent.left; anchors.leftMargin: 30; anchors.verticalCenter: parent.verticalCenter; text: backend.status; color: win.colors.muted; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width - 50 }
     }
     Popup {
         id: addonPopup
         parent: Overlay.overlay
+        Overlay.modal: Rectangle { color: "#b305060a" }
         x: Math.max(20, (win.width - width) / 2)
         y: Math.max(50, (win.height - height) / 2)
         width: Math.min(480, win.width - 48)
@@ -3384,9 +4021,11 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             radius: 16
-            color: "#1a222e"
-            border.color: "#556277"
+            color: win.colors.surface
+            border.color: win.tintAlpha(win.colors.accent, 0.45)
             border.width: 1
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
         }
         contentItem: Flickable {
             FastWheel { }
@@ -3481,6 +4120,7 @@ ApplicationWindow {
     Popup {
         id: resetRotationPopup
         parent: Overlay.overlay
+        Overlay.modal: Rectangle { color: "#b305060a" }
         x: Math.max(20, (win.width - width) / 2)
         y: Math.max(50, (win.height - height) / 2)
         width: Math.min(410, win.width - 40)
@@ -3490,9 +4130,11 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             radius: 14
-            color: win.colors.panel
-            border.color: "#754e53"
+            color: win.colors.surface
+            border.color: win.tintAlpha(win.colors.accent, 0.5)
             border.width: 1
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
         }
         contentItem: Column {
             spacing: 14
@@ -3533,6 +4175,7 @@ ApplicationWindow {
         id: perkPopup
         property var info: ({ slot: 0, name: "", owner: "", kind: "", filled: false, locked: false })
         parent: Overlay.overlay
+        Overlay.modal: Rectangle { color: "#b305060a" }
         x: Math.max(16, (win.width - width) / 2)
         y: Math.max(45, (win.height - height) / 2)
         width: Math.min(462, win.width - 40)
@@ -3542,9 +4185,11 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             radius: 16
-            color: "#1a2430"
-            border.color: "#536173"
+            color: win.colors.surface
+            border.color: win.tintAlpha(win.colors.accent, 0.48)
             border.width: 1
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
         }
         contentItem: Flickable {
             FastWheel { }
@@ -3678,7 +4323,7 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle { color: win.colors.panel; radius: 15; border.color: "#78545c" }
+        background: Rectangle { color: win.colors.surface; radius: 15; border.color: win.tintAlpha(win.colors.accent, 0.5); clip: true; Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent } }
         contentItem: Column {
             padding: 15
             spacing: 14
@@ -3733,9 +4378,11 @@ ApplicationWindow {
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: win.colors.panel
+            color: win.colors.surface
             radius: 15
-            border.color: "#6b4d57"
+            border.color: win.tintAlpha(win.colors.accent, 0.5)
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
         }
         contentItem: Column {
             padding: 14
@@ -3791,9 +4438,11 @@ ApplicationWindow {
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: win.colors.panel
+            color: win.colors.surface
             radius: 14
-            border.color: "#80545d"
+            border.color: win.tintAlpha(win.colors.accent, 0.5)
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
         }
         contentItem: Column {
             padding: 14
@@ -3838,7 +4487,7 @@ ApplicationWindow {
         height: 200
         focus: true; modal: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle { color: win.colors.panel; radius: 14; border.color: win.stroke }
+        background: Rectangle { color: win.colors.surface; radius: 14; border.color: win.tintAlpha(win.colors.accent, 0.45); clip: true; Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent } }
         contentItem: Column {
             padding: 14; spacing: 16
             Text { text: "СБРОС ОФОРМЛЕНИЯ"; font.pixelSize: 16; font.bold: true; color: win.colors.text }

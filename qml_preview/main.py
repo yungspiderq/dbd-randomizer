@@ -21,7 +21,7 @@ def main():
     # The native Windows style does not permit the customized QML controls.
     # Basic respects our fully custom buttons, fields, themes, and popups.
     QQuickStyle.setStyle("Basic")
-    app.setApplicationName("DBD Randomizer Qt 3.2.3")
+    app.setApplicationName("DBD Randomizer Qt 3.3.0")
     frozen = bool(getattr(sys, "frozen", False))
     packaged_root = Path(sys._MEIPASS) if frozen else HERE.parent
     icon = packaged_root / "qml_preview" / "assets" / "app_icon.png"
@@ -236,11 +236,19 @@ def main():
                 app.processEvents()
                 assert window.property("page") == "Оформление"
                 assert abs(window.property("uiScale") - 1.2) < 0.01
-                assert window.property("color").name().lower() == "#0e1217"
-                assert backend.appearancePalette["accent"] == "#8fb3cd"
+                assert window.property("color").name().lower() == "#070b10"
+                assert backend.appearancePalette["accent"] == "#38bdf8"
                 backend.setAppearanceTheme("violet")
                 app.processEvents()
-                assert window.property("color").name().lower() == "#111116"
+                assert window.property("color").name().lower() == "#0a0810"
+                backend.setAppearanceTheme("iridescent")
+                app.processEvents()
+                assert window.property("color").name().lower() == "#09080d"
+                assert backend.appearancePalette["accent"] == "#ec4899"
+                backend.setAppearanceTheme("auric")
+                app.processEvents()
+                assert window.property("color").name().lower() == "#0a0907"
+                assert backend.appearancePalette["accent"] == "#f59e0b"
                 backend.resetAppearance()
                 app.processEvents()
                 assert abs(window.property("uiScale") - 1.0) < 0.01
