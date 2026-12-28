@@ -251,6 +251,30 @@ class QtBackendTests(unittest.TestCase):
         self.assertEqual(self.bridge.favoriteCount, 1)
         self.assertEqual(self.bridge.statistics["overview"]["generated"], 1)
 
+    def test_history_snapshots_and_granular_rerolls(self):
+        self.bridge.setRole("killer")
+        self.bridge.generate()
+        first_char = self.bridge.detail["char"]
+        first_perks = [p["name"] for p in self.bridge.perks]
+        self.assertEqual(len(self.bridge.historyEntries), 1)
+        self.assertEqual(self.bridge.historyEntries[0]["char"], first_char)
+        self.bridge.setRole("survivor")
+        self.bridge.generate()
+        self.assertEqual(len(self.bridge.historyEntries), 2)
+        self.assertEqual(self.bridge.historyEntries[1]["char"], first_char)
+        self.bridge.restoreHistory(1)
+        self.assertEqual(self.bridge.role, "killer")
+        self.assertEqual(self.bridge.detail["char"], first_char)
+        self.assertEqual([p["name"] for p in self.bridge.perks], first_perks)
+        self.bridge.toggleLock(0)
+        locked_name = self.bridge.perks[0]["name"]
+        self.bridge.rerollAddons()
+        self.assertEqual(self.bridge.detail["char"], first_char)
+        self.assertEqual(self.bridge.perks[0]["name"], locked_name)
+        self.bridge.rerollSkin()
+        self.assertEqual(self.bridge.detail["char"], first_char)
+        self.assertEqual(self.bridge.perks[0]["name"], locked_name)
+
     def test_balanced_mode_is_opt_in_and_persists(self):
         self.assertFalse(self.bridge.rotationEnabled)
         self.bridge.generate()

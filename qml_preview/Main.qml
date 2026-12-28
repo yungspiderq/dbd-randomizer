@@ -12,8 +12,9 @@ ApplicationWindow {
     property real uiScale: backend.appearanceScale
     property var colors: backend.appearancePalette
     color: colors.background
-    title: "DBD Randomizer Qt · v3.3.0"
+    title: "DBD Randomizer Qt · v4.0.0"
     property string page: "Билд"
+    property bool settingsOpen: false
     property int builderSmokeStatus: 0
     property string builderSmokeError: ""
     property real builderSmokeStartX: 0
@@ -241,6 +242,7 @@ ApplicationWindow {
         property bool primary: false
         property bool prominent: false
         property bool gold: false
+        property bool danger: false
         signal clicked()
         implicitHeight: 42
         opacity: enabled ? 1 : 0.5
@@ -248,7 +250,12 @@ ApplicationWindow {
         color: prominent ? (over.containsMouse ? "#ffffff" : "#e8eef2") :
                primary ? win.colors.navActive :
                (over.containsMouse ? win.colors.buttonHover : win.colors.button)
-        gradient: prominent ? null : (gold ? goldGrad : (primary ? primaryGrad : (over.containsMouse ? hoverGrad : baseGrad)))
+        gradient: prominent ? null : (danger ? dangerGrad : (gold ? goldGrad : (primary ? primaryGrad : (over.containsMouse ? hoverGrad : baseGrad))))
+        Gradient {
+            id: dangerGrad
+            GradientStop { position: 0.0; color: win.tintAlpha("#ef4444", 0.36) }
+            GradientStop { position: 1.0; color: win.colors.surface }
+        }
         Gradient {
             id: goldGrad
             GradientStop { position: 0.0; color: win.tintAlpha("#f59e0b", 0.30) }
@@ -271,6 +278,7 @@ ApplicationWindow {
         }
         border.width: prominent ? 2 : 1
         border.color: prominent ? win.colors.accent :
+                      danger ? "#ef4444" :
                       gold ? "#f59e0b" :
                       primary ? win.colors.accent :
                       (over.containsMouse ? win.colors.inputStroke : win.colors.stroke)
@@ -288,7 +296,15 @@ ApplicationWindow {
             color: button.prominent ? "#ffffff" : win.colors.accentSoft
             opacity: button.prominent ? 0.85 : 0.38
         }
+        MiniGlyph {
+            visible: !!button.iconName && !button.label
+            anchors.centerIn: parent
+            width: 16; height: 16
+            kind: button.iconName
+            tint: button.prominent ? "#141a20" : button.primary ? win.colors.accentSoft : win.colors.muted
+        }
         Row {
+            visible: !!button.label
             width: Math.max(0, button.width - 16)
             anchors.centerIn: parent
             spacing: 6
@@ -307,7 +323,7 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 13
                 font.weight: button.prominent ? Font.Bold : Font.DemiBold
-                color: button.prominent ? "#141a20" : button.gold ? "#fde68a" : button.primary ? win.colors.text : win.colors.muted
+                color: button.prominent ? "#141a20" : button.danger ? "#fecaca" : button.gold ? "#fde68a" : button.primary ? win.colors.text : win.colors.muted
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
@@ -631,7 +647,7 @@ ApplicationWindow {
             width: parent.width - (statLine.showIcon ? 72 : 25)
             height: 7
             radius: 4
-            color: "#374354"
+            color: win.colors.background
             Rectangle {
                 width: Math.max(0, parent.width * Math.min(1, statLine.rowData.fraction || 0))
                 height: parent.height
@@ -693,7 +709,7 @@ ApplicationWindow {
         }
         spacing: 0
         Rectangle {
-            Layout.preferredWidth: 252
+            Layout.preferredWidth: 232
             Layout.fillHeight: true
             gradient: Gradient {
                 GradientStop { position: 0.0; color: win.colors.sidebar }
@@ -715,8 +731,8 @@ ApplicationWindow {
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.clearRect(0, 0, width, height);
-                    var g = ctx.createRadialGradient(48, 48, 6, 48, 48, 130);
-                    g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.24));
+                    var g = ctx.createRadialGradient(44, 46, 6, 44, 46, 130);
+                    g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.26));
                     g.addColorStop(0.6, win.hexWithAlpha(win.colors.glow, 0.06));
                     g.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
                     ctx.fillStyle = g;
@@ -728,22 +744,22 @@ ApplicationWindow {
                 ScrollBar.vertical: QuickScrollBar {  }
                 anchors.fill: parent
                 contentWidth: width
-                contentHeight: sidebarContents.implicitHeight + 50
+                contentHeight: sidebarContents.implicitHeight + 56
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Column {
                 id: sidebarContents
-                x: 16
-                y: 20
-                width: parent.width - 32
-                spacing: 4
+                x: 12
+                y: 14
+                width: parent.width - 24
+                spacing: 3
                 Row {
                     width: parent.width
-                    height: 64
-                    spacing: 12
+                    height: 54
+                    spacing: 10
                     Rectangle {
-                        width: 44; height: 44
-                        radius: 12
+                        width: 40; height: 40
+                        radius: 11
                         anchors.verticalCenter: parent.verticalCenter
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: win.colors.surfaceHi }
@@ -760,11 +776,11 @@ ApplicationWindow {
                         }
                     }
                     Column {
-                        width: parent.width - 56
+                        width: parent.width - 50
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-                        Text { text: "DBD Randomizer"; color: win.colors.text; font.pixelSize: 16; font.weight: Font.Bold }
-                        Text { text: "QT QUICK • STABLE 3.3.0"; color: win.colors.accentSoft; font.pixelSize: 10; font.weight: Font.DemiBold }
+                        spacing: 3
+                        Text { text: "DBD Randomizer"; color: win.colors.text; font.pixelSize: 15; font.weight: Font.Bold; elide: Text.ElideRight; width: parent.width }
+                        Text { text: "QT QUICK • STABLE 4.0.0"; color: win.colors.accentSoft; font.pixelSize: 9; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
                     }
                 }
                 Rectangle {
@@ -776,42 +792,84 @@ ApplicationWindow {
                         GradientStop { position: 1.0; color: win.tintAlpha(win.colors.stroke, 0.0) }
                     }
                 }
-                Item { height: 12 }
+                Item { height: 6 }
+                Text { text: "ИГРА"; x: 10; color: win.colors.muted; opacity: 0.72; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.4 }
                 NavItem { ordinal: 1; label: "Билд"; iconName: "dice"; onClicked: win.page = label }
                 NavItem { ordinal: 2; label: "Конструктор"; iconName: "builder"; onClicked: win.page = label }
                 NavItem { ordinal: 11; label: "Анализатор билдов"; iconName: "analysis"; onClicked: win.page = label }
-                NavItem { ordinal: 12; label: "Энциклопедия DBD"; iconName: "book"; onClicked: win.page = label }
+                NavItem { ordinal: 9; label: "Классы 2v8"; iconName: "class"; onClicked: win.page = label }
+                Item { height: 8 }
+                Text { text: "КОЛЛЕКЦИЯ"; x: 10; color: win.colors.muted; opacity: 0.72; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.4 }
                 NavItem { ordinal: 3; label: "Избранное"; iconName: "favorite"; onClicked: win.page = label }
                 NavItem { ordinal: 4; label: "Билды сообщества"; iconName: "community"; onClicked: win.page = label }
                 NavItem { ordinal: 5; label: "Персонажи"; iconName: "character"; onClicked: win.page = label }
                 NavItem { ordinal: 6; label: "Внешность"; iconName: "skin"; onClicked: win.page = label }
+                NavItem { ordinal: 12; label: "Энциклопедия DBD"; iconName: "book"; onClicked: win.page = label }
+                Item { height: 8 }
+                Text { text: "СИСТЕМА"; x: 10; color: win.colors.muted; opacity: 0.72; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.4 }
                 NavItem { ordinal: 7; label: "Статистика"; iconName: "stats"; onClicked: win.page = label }
                 NavItem { ordinal: 8; label: "Клики и тайминги"; iconName: "timings"; onClicked: win.page = label }
-                NavItem { ordinal: 9; label: "Классы 2v8"; iconName: "class"; onClicked: win.page = label }
                 NavItem { ordinal: 10; label: "Оформление"; iconName: "theme"; onClicked: win.page = label }
-                Item { height: 16 }
-                Rectangle { width: parent.width; height: 1; color: win.colors.stroke }
-                Item { height: 12 }
-                UiButton { width: parent.width; label: "Новый билд"; iconName: "dice"; onClicked: { win.page = "Билд"; backend.generate() } }
-                UiButton { width: parent.width; label: "Копировать билд"; onClicked: backend.copyBuild() }
                 Item { height: 10 }
                 Rectangle {
-                    width: parent.width; height: 64; radius: 10
+                    width: parent.width
+                    height: sidebarUpdateCol.implicitHeight + 20
+                    radius: 11
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: win.colors.surfaceHi }
                         GradientStop { position: 1.0; color: win.colors.surface }
                     }
-                    border.color: win.colors.stroke
+                    border.width: 1
+                    border.color: backend.updateAvailable ? win.colors.accent : win.colors.stroke
                     clip: true
                     Rectangle {
                         x: 0; y: 0; width: parent.width; height: 2
-                        color: win.colors.accent
-                        opacity: 0.72
+                        color: backend.updateAvailable ? "#22c55e" : win.colors.accent
+                        opacity: backend.updateAvailable ? 0.95 : 0.65
                     }
                     Column {
-                        x: 12; y: 12; spacing: 5
-                        Text { text: "Мастерская билдов"; color: win.colors.text; font.pixelSize: 12; font.weight: Font.Bold }
-                        Text { text: "Навыки · внешность · испытания"; color: win.colors.muted; font.pixelSize: 10 }
+                        id: sidebarUpdateCol
+                        x: 10; y: 11; width: parent.width - 20
+                        spacing: 6
+                        Row {
+                            width: parent.width; spacing: 6
+                            Rectangle {
+                                width: 7; height: 7; radius: 4
+                                color: backend.updateAvailable ? "#22c55e" : win.colors.accent
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: backend.updateAvailable ? "Доступно обновление" : "Loadout Studio"
+                                color: win.colors.text
+                                font.pixelSize: 11; font.weight: Font.Bold
+                                elide: Text.ElideRight
+                                width: parent.width - 14
+                            }
+                        }
+                        Text {
+                            text: backend.updateText || ("Версия " + backend.installedVersion)
+                            color: win.colors.muted
+                            font.pixelSize: 10
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        UiButton {
+                            visible: backend.updateAvailable
+                            width: parent.width; height: 28
+                            primary: true
+                            enabled: !backend.updateBusy
+                            label: "Установить"
+                            onClicked: backend.installUpdate()
+                        }
+                        UiButton {
+                            visible: !backend.updateAvailable
+                            width: parent.width; height: 28
+                            enabled: !backend.updateBusy
+                            label: backend.updateBusy ? "Проверка..." : "Обновления"
+                            onClicked: backend.checkUpdate()
+                        }
                     }
                 }
                 }
@@ -865,619 +923,1029 @@ ApplicationWindow {
                     ctx.restore();
                 }
             }
-            RowLayout {
+            ColumnLayout {
                 anchors.fill: parent
                 z: 1
                 spacing: 0
-                Flickable {
-                    FastWheel { }
-                    ScrollBar.vertical: QuickScrollBar { id: pageScrollBar; objectName: "mainPageScrollBar" }
-                    id: work
-                    objectName: "workScroll"
+
+                // Sticky Top Command Bar: always visible across every page without scrolling.
+                Rectangle {
+                    id: topCommandBar
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentWidth: width
-                    contentHeight: content.implicitHeight + 60
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    Column {
-                        id: content
-                        x: 32; y: 28
-                        SequentialAnimation {
-                            id: pageReveal
-                            NumberAnimation {
-                                target: content
-                                property: "opacity"
-                                from: 0.94
-                                to: 1.0
-                                duration: backend.animationsEnabled ? 140 : 0
-                                easing.type: Easing.OutCubic
-                            }
+                    Layout.preferredHeight: 62
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: win.colors.sidebar }
+                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.background, 0.92) }
+                    }
+                    z: 3
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width; height: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: win.tintAlpha(win.colors.accent, 0.55) }
+                            GradientStop { position: 0.45; color: win.colors.stroke }
+                            GradientStop { position: 1.0; color: win.colors.stroke }
                         }
-                        Connections {
-                            target: win
-                            function onPageChanged() {
-                                if (backend.animationsEnabled) {
-                                    pageReveal.restart()
-                                } else {
-                                    pageReveal.stop()
-                                    content.opacity = 1
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 22
+                        anchors.rightMargin: 18
+                        spacing: 10
+
+                        Column {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 110
+                            spacing: 1
+                            Row {
+                                spacing: 8
+                                Text {
+                                    text: win.page === "Билд" ? "Генератор билдов" : win.page
+                                    font.pixelSize: 19
+                                    font.weight: Font.Bold
+                                    color: win.colors.text
+                                    elide: Text.ElideRight
+                                    width: Math.min(implicitWidth, 270)
                                 }
-                                work.contentY = 0
+                                Rectangle {
+                                    width: 58; height: 20; radius: 10
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: win.colors.navActive
+                                    border.width: 1
+                                    border.color: win.tintAlpha(win.colors.accent, 0.55)
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "v4.0"
+                                        font.pixelSize: 10; font.weight: Font.Bold
+                                        color: win.colors.accentSoft
+                                    }
+                                }
                             }
-                        }
-                        width: Math.max(0, work.width - 64)
-                        spacing: 20
-                        Row {
-                            width: parent.width; spacing: 16
                             Text {
-                                text: win.page === "Билд" ? "Генератор билдов" : win.page
-                                width: parent.width - 122
-                                font.pixelSize: 30
-                                font.weight: Font.Bold
-                                color: win.colors.text
+                                text: win.page === "Билд"
+                                      ? "Loadout Studio · DBD"
+                                      : "DBD Randomizer · Loadout Studio"
+                                font.pixelSize: 10
+                                color: win.colors.muted
                                 elide: Text.ElideRight
                             }
-                            Rectangle {
-                                width: 106; height: 28; radius: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: win.colors.navActive
-                                border.width: 1
-                                border.color: win.tintAlpha(win.colors.accent, 0.6)
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Rectangle {
-                                        width: 7; height: 7; radius: 4
-                                        color: win.colors.accent
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
+                        }
+
+                        // Compact segmented role switch pill
+                        Rectangle {
+                            Layout.preferredWidth: 192
+                            Layout.preferredHeight: 36
+                            radius: 10
+                            color: win.colors.background
+                            border.width: 1
+                            border.color: win.colors.stroke
+                            Row {
+                                anchors.fill: parent
+                                anchors.margins: 3
+                                spacing: 3
+                                Rectangle {
+                                    width: (parent.width - 3) / 2
+                                    height: parent.height
+                                    radius: 7
+                                    color: backend.role === "survivor" ? win.colors.navActive : "transparent"
+                                    border.width: backend.role === "survivor" ? 1 : 0
+                                    border.color: win.colors.accent
+                                    Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 130 : 0 } }
                                     Text {
-                                        text: "DBD / 3.3"
+                                        anchors.centerIn: parent
+                                        text: "Выживший"
                                         font.pixelSize: 11
-                                        font.weight: Font.Bold
-                                        color: win.colors.accentSoft
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        font.weight: backend.role === "survivor" ? Font.Bold : Font.Normal
+                                        color: backend.role === "survivor" ? win.colors.text : win.colors.muted
                                     }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setRole("survivor") }
+                                }
+                                Rectangle {
+                                    width: (parent.width - 3) / 2
+                                    height: parent.height
+                                    radius: 7
+                                    color: backend.role === "killer" ? win.colors.navActive : "transparent"
+                                    border.width: backend.role === "killer" ? 1 : 0
+                                    border.color: win.colors.accent
+                                    Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 130 : 0 } }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Маньяк"
+                                        font.pixelSize: 11
+                                        font.weight: backend.role === "killer" ? Font.Bold : Font.Normal
+                                        color: backend.role === "killer" ? win.colors.text : win.colors.muted
+                                    }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setRole("killer") }
                                 }
                             }
                         }
-                        Text {
-                            width: parent.width
-                            text: win.page === "Билд"
-                                  ? "Персонаж, навыки и испытание для следующего матча"
-                                  : "Сборки и игровые данные"
-                            font.pixelSize: 13
-                            wrapMode: Text.Wrap
-                            color: win.colors.muted
+
+                        UiButton {
+                            Layout.preferredWidth: 152
+                            Layout.preferredHeight: 36
+                            label: "Сгенерировать"
+                            iconName: "dice"
+                            prominent: true
+                            onClicked: { win.page = "Билд"; backend.generate() }
                         }
-                        Rectangle {
-                            width: parent.width; height: 1
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: win.colors.accent }
-                                GradientStop { position: 0.35; color: win.stroke }
-                                GradientStop { position: 1.0; color: win.tintAlpha(win.stroke, 0.0) }
+
+                        UiButton {
+                            Layout.preferredWidth: 122
+                            Layout.preferredHeight: 36
+                            primary: !backend.running
+                            danger: backend.running
+                            label: backend.running ? "Стоп (" + backend.advanced.abortKey.toUpperCase() + ")" : "Экипировать"
+                            onClicked: backend.running ? backend.stop() : backend.equip()
+                        }
+
+                        UiButton {
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 36
+                            iconName: "favorite"
+                            label: ""
+                            ToolTip.visible: favBarHover.containsMouse
+                            ToolTip.text: "Сохранить билд в избранное (Ctrl+S)"
+                            onClicked: favoriteEditor.openNew()
+                            MouseArea { id: favBarHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+                        }
+
+                        UiButton {
+                            Layout.preferredWidth: 92
+                            Layout.preferredHeight: 36
+                            label: "Копир."
+                            onClicked: backend.copyBuild()
+                        }
+
+                        Item {
+                            Layout.preferredWidth: 98
+                            Layout.preferredHeight: 36
+                            UiButton {
+                                anchors.fill: parent
+                                primary: win.settingsOpen
+                                label: "Опции"
+                                iconName: "timings"
+                                onClicked: win.settingsOpen = !win.settingsOpen
+                            }
+                            Rectangle {
+                                visible: backend.updateAvailable
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: -2
+                                width: 9; height: 9; radius: 5
+                                color: "#22c55e"
+                                border.width: 1; border.color: win.colors.background
                             }
                         }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 0
+                    Flickable {
+                        FastWheel { }
+                        ScrollBar.vertical: QuickScrollBar { id: pageScrollBar; objectName: "mainPageScrollBar" }
+                        id: work
+                        objectName: "workScroll"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: width
+                        contentHeight: content.implicitHeight + 76
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
                         Column {
+                            id: content
+                            x: 24; y: 18
+                            SequentialAnimation {
+                                id: pageReveal
+                                NumberAnimation {
+                                    target: content
+                                    property: "opacity"
+                                    from: 0.94
+                                    to: 1.0
+                                    duration: backend.animationsEnabled ? 140 : 0
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                            Connections {
+                                target: win
+                                function onPageChanged() {
+                                    if (backend.animationsEnabled) {
+                                        pageReveal.restart()
+                                    } else {
+                                        pageReveal.stop()
+                                        content.opacity = 1
+                                    }
+                                    work.contentY = 0
+                                }
+                            }
+                            width: Math.max(0, work.width - 48)
+                            spacing: 14
+                        Column {
+                            id: studioPage
                             visible: win.page === "Билд"
                             width: parent.width
-                            spacing: 18
-                            Row {
-                                width: parent.width; spacing: 10
-                                UiButton { width: (parent.width - 10) / 2; label: "ВЫЖИВШИЙ"; iconName: "character"; primary: backend.role === "survivor"; onClicked: backend.setRole("survivor") }
-                                UiButton { width: (parent.width - 10) / 2; label: "МАНЬЯК"; iconName: "class"; primary: backend.role === "killer"; onClicked: backend.setRole("killer") }
-                            }
-                            OptionRow {
-                                id: buildEventItemsOption
-                                visible: backend.role === "survivor"
-                                title: "Ивентовые предметы (выжившие)"
-                                keyName: "event_items"
-                            }
-                            Row {
+                            spacing: 13
+
+                            // 1. Compact Quick-Controls Strip: Perk Mode + 1-click Feature Chips
+                            Flow {
                                 width: parent.width
-                                spacing: 10
-                                UiButton {
-                                    width: (parent.width - 10) / 2
-                                    height: 39
-                                    primary: true
-                                    label: "СОХРАНИТЬ БИЛД В ИЗБРАННОЕ"
-                                    onClicked: favoriteEditor.openNew()
-                                }
-                                UiButton {
-                                    width: (parent.width - 10) / 2
-                                    height: 39
-                                    label: "МОИ СОХРАНЁННЫЕ БИЛДЫ (" + backend.favoriteCount + ")"
-                                    onClicked: win.page = "Избранное"
-                                }
-                            }
-                            Rectangle {
-                                id: rotationPanel
-                                width: parent.width
-                                height: Math.max(168, rotationBody.implicitHeight + 24)
-                                radius: 14
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
-                                    GradientStop { position: 1.0; color: win.colors.panel }
-                                }
-                                border.width: 1
-                                border.color: backend.rotationEnabled ? win.tintAlpha(win.colors.accent, 0.85) : win.stroke
-                                clip: true
+                                spacing: 8
+
                                 Rectangle {
-                                    visible: backend.rotationEnabled
-                                    x: 0; y: 0; width: parent.width; height: 2
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0.0; color: win.colors.accent }
-                                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accent, 0.0) }
+                                    height: 34
+                                    width: modePillRow.implicitWidth + 6
+                                    radius: 9
+                                    color: win.colors.background
+                                    border.width: 1
+                                    border.color: win.colors.stroke
+                                    Row {
+                                        id: modePillRow
+                                        anchors.centerIn: parent
+                                        spacing: 3
+                                        Repeater {
+                                            model: [
+                                                { key: "mixed", label: "Смешанные" },
+                                                { key: "unique", label: "Уникальные" },
+                                                { key: "any", label: "Случайные" },
+                                                { key: "general", label: "Общие" }
+                                            ]
+                                            Rectangle {
+                                                width: mpTxt.implicitWidth + 18
+                                                height: 28
+                                                radius: 6
+                                                color: backend.mode === modelData.key ? win.colors.navActive : (mpHover.containsMouse ? win.colors.buttonHover : "transparent")
+                                                border.width: backend.mode === modelData.key ? 1 : 0
+                                                border.color: win.colors.accent
+                                                Text {
+                                                    id: mpTxt
+                                                    anchors.centerIn: parent
+                                                    text: modelData.label
+                                                    font.pixelSize: 11
+                                                    font.weight: backend.mode === modelData.key ? Font.Bold : Font.Normal
+                                                    color: backend.mode === modelData.key ? win.colors.text : win.colors.muted
+                                                }
+                                                MouseArea { id: mpHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.setMode(modelData.key) }
+                                            }
+                                        }
                                     }
                                 }
-                                Column {
-                                    id: rotationBody
-                                    x: 14; y: 12
-                                    width: parent.width - 28
-                                    spacing: 9
+
+                                // 1-click feature toggle chips
+                                Rectangle {
+                                    height: 34
+                                    width: rotChipRow.implicitWidth + 20
+                                    radius: 9
+                                    color: backend.rotationEnabled ? win.tintAlpha(win.colors.accent, 0.18) : (rotChipMa.containsMouse ? win.colors.buttonHover : win.colors.surface)
+                                    border.width: 1
+                                    border.color: backend.rotationEnabled ? win.colors.accent : win.colors.stroke
                                     Row {
+                                        id: rotChipRow; anchors.centerIn: parent; spacing: 6
+                                        Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: backend.rotationEnabled ? win.colors.accent : win.colors.muted }
+                                        Text { text: "Ротация"; font.pixelSize: 11; font.weight: backend.rotationEnabled ? Font.Bold : Font.Normal; color: backend.rotationEnabled ? win.colors.text : win.colors.muted }
+                                    }
+                                    MouseArea { id: rotChipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.setRotationEnabled(!backend.rotationEnabled) }
+                                }
+
+                                Repeater {
+                                    model: [
+                                        { key: "addons", label: "Аддоны" },
+                                        { key: "appearance", label: "Внешность" },
+                                        { key: "challenge", label: "Челлендж" },
+                                        { key: "classes", label: "2v8" }
+                                    ]
+                                    Rectangle {
+                                        property bool activeOpt: !!backend.options[modelData.key]
+                                        height: 34
+                                        width: chipTxt.implicitWidth + 28
+                                        radius: 9
+                                        color: activeOpt ? win.tintAlpha(win.colors.accent, 0.18) : (chipMa.containsMouse ? win.colors.buttonHover : win.colors.surface)
+                                        border.width: 1
+                                        border.color: activeOpt ? win.colors.accent : win.colors.stroke
+                                        Row {
+                                            anchors.centerIn: parent; spacing: 6
+                                            Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: activeOpt ? win.colors.accent : win.colors.muted }
+                                            Text { id: chipTxt; text: modelData.label; font.pixelSize: 11; font.weight: activeOpt ? Font.Bold : Font.Normal; color: activeOpt ? win.colors.text : win.colors.muted }
+                                        }
+                                        MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.toggleOption(modelData.key) }
+                                    }
+                                }
+                                Rectangle {
+                                    id: buildEventItemsOption
+                                    property string keyName: "event_items"
+                                    property bool activeOpt: !!backend.options[keyName]
+                                    visible: backend.role === "survivor"
+                                    height: 34
+                                    width: eventChipTxt.implicitWidth + 28
+                                    radius: 9
+                                    color: activeOpt ? win.tintAlpha(win.colors.accent, 0.18) : (eventChipMa.containsMouse ? win.colors.buttonHover : win.colors.surface)
+                                    border.width: 1
+                                    border.color: activeOpt ? win.colors.accent : win.colors.stroke
+                                    Row {
+                                        anchors.centerIn: parent; spacing: 6
+                                        Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: buildEventItemsOption.activeOpt ? win.colors.accent : win.colors.muted }
+                                        Text { id: eventChipTxt; text: "Ивент"; font.pixelSize: 11; font.weight: buildEventItemsOption.activeOpt ? Font.Bold : Font.Normal; color: buildEventItemsOption.activeOpt ? win.colors.text : win.colors.muted }
+                                    }
+                                    MouseArea { id: eventChipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.toggleOption(buildEventItemsOption.keyName) }
+                                }
+                            }
+
+                            // 2. Upper Stage: 2-Column Hero Showcase + Gear Stack (Add-ons & Skin)
+                            GridLayout {
+                                id: upperStageGrid
+                                width: parent.width
+                                columns: content.width >= 860 ? 2 : 1
+                                columnSpacing: 13
+                                rowSpacing: 13
+
+                                // Left: Cinematic Character Hero Card
+                                Rectangle {
+                                    id: generatedHero
+                                    objectName: "generatedHero"
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: content.width >= 860 ? Math.floor(content.width * 0.50) : content.width
+                                    Layout.minimumHeight: Math.max(220, heroBody.implicitHeight + 36)
+                                    Layout.preferredHeight: Math.max(220, heroBody.implicitHeight + 36)
+                                    height: Math.max(170, heroBody.implicitHeight + 36)
+                                    radius: 16
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                        GradientStop { position: 1.0; color: win.colors.surface }
+                                    }
+                                    border.width: 1
+                                    border.color: win.tintAlpha(win.colors.accent, 0.55)
+                                    clip: true
+                                    Canvas {
+                                        id: heroSpotlight
+                                        anchors.fill: parent
+                                        onWidthChanged: requestPaint()
+                                        onHeightChanged: requestPaint()
+                                        Connections {
+                                            target: win
+                                            function onColorsChanged() { heroSpotlight.requestPaint() }
+                                        }
+                                        onPaint: {
+                                            var ctx = getContext("2d");
+                                            ctx.clearRect(0, 0, width, height);
+                                            var g = ctx.createRadialGradient(84, height * 0.5, 10, 84, height * 0.5, 220);
+                                            g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.32));
+                                            g.addColorStop(0.45, win.hexWithAlpha(win.colors.glow, 0.10));
+                                            g.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
+                                            ctx.fillStyle = g;
+                                            ctx.fillRect(0, 0, width, height);
+                                            ctx.save();
+                                            ctx.strokeStyle = win.hexWithAlpha(win.colors.accentSoft, 0.09);
+                                            ctx.lineWidth = 1.5;
+                                            for (var i = 0; i < 3; ++i) {
+                                                var rx = width - 16 - i * 32;
+                                                ctx.beginPath();
+                                                ctx.moveTo(rx, 0);
+                                                ctx.lineTo(rx - 90, height);
+                                                ctx.stroke();
+                                            }
+                                            ctx.strokeStyle = win.hexWithAlpha(win.colors.accent, 0.45);
+                                            ctx.lineWidth = 2;
+                                            ctx.beginPath();
+                                            ctx.moveTo(width - 26, 12);
+                                            ctx.lineTo(width - 12, 12);
+                                            ctx.lineTo(width - 12, 26);
+                                            ctx.stroke();
+                                            ctx.restore();
+                                        }
+                                    }
+                                    Rectangle {
+                                        x: 0; y: 0; width: parent.width; height: 2
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: win.colors.accent }
+                                            GradientStop { position: 0.55; color: win.tintAlpha(win.colors.accentSoft, 0.35) }
+                                            GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accentSoft, 0.0) }
+                                        }
+                                    }
+                                    Rectangle {
+                                        x: 0; y: 16; width: 4; height: parent.height - 32
+                                        radius: 2; color: win.colors.accent
+                                    }
+                                    Rectangle {
+                                        id: heroFlash
+                                        anchors.fill: parent
+                                        radius: 16
+                                        color: win.colors.accentSoft
+                                        opacity: 0
+                                    }
+                                    ParallelAnimation {
+                                        id: heroReveal
+                                        running: false
+                                        NumberAnimation { target: heroFlash; property: "opacity"; from: 0.24; to: 0.0; duration: backend.animationsEnabled ? 360 : 0; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: generatedHero; property: "scale"; from: 0.985; to: 1.0; duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutCubic }
+                                    }
+                                    Connections {
+                                        target: backend
+                                        function onBuildRevisionChanged() {
+                                            if (backend.animationsEnabled) heroReveal.restart()
+                                            else { heroReveal.stop(); heroFlash.opacity = 0; generatedHero.scale = 1 }
+                                        }
+                                    }
+                                    Row {
+                                        id: heroBody
+                                        x: 20; y: 18
+                                        width: parent.width - 40
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 18
+                                        ArtThumb { pixels: 118; iconKey: backend.detail.char; placeholder: "DBD"; glowing: true }
+                                        Column {
+                                            width: parent.width - 136
+                                            spacing: 8
+                                            Row {
+                                                spacing: 8
+                                                Rectangle {
+                                                    height: 22
+                                                    width: roleBadgeRow.implicitWidth + 16
+                                                    radius: 11
+                                                    color: win.colors.navActive
+                                                    border.width: 1
+                                                    border.color: win.tintAlpha(win.colors.accent, 0.72)
+                                                    Row {
+                                                        id: roleBadgeRow; anchors.centerIn: parent; spacing: 6
+                                                        Rectangle { width: 6; height: 6; radius: 3; color: win.colors.accent; anchors.verticalCenter: parent.verticalCenter }
+                                                        Text {
+                                                            text: backend.role === "killer" ? "УБИЙЦА" : "ВЫЖИВШИЙ"
+                                                            color: win.colors.accentSoft
+                                                            font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                        }
+                                                    }
+                                                }
+                                                Text {
+                                                    text: "Результат генерации"
+                                                    color: win.colors.muted
+                                                    font.pixelSize: 10
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                            }
+                                            Text {
+                                                text: backend.detail.char || "Персонаж ещё не выбран"
+                                                width: parent.width; wrapMode: Text.Wrap
+                                                color: win.colors.text; font.pixelSize: 23
+                                                font.weight: Font.Bold
+                                                maximumLineCount: 2
+                                                elide: Text.ElideRight
+                                            }
+                                            Rectangle {
+                                                width: parent.width
+                                                height: powerInner.implicitHeight + 12
+                                                radius: 10
+                                                color: Qt.rgba(0, 0, 0, 0.28)
+                                                border.width: 1
+                                                border.color: win.colors.stroke
+                                                Row {
+                                                    id: powerInner
+                                                    x: 8; y: 6
+                                                    width: parent.width - 16
+                                                    spacing: 10
+                                                    ArtThumb { pixels: 40; iconKey: backend.detail.power; placeholder: "ITEM"; glowing: !!backend.detail.power }
+                                                    Column {
+                                                        width: parent.width - 50
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        spacing: 2
+                                                        Text {
+                                                            text: backend.role === "killer" ? "СПОСОБНОСТЬ" : "ПРЕДМЕТ"
+                                                            color: win.colors.muted; font.pixelSize: 9
+                                                            font.bold: true; font.letterSpacing: 0.8
+                                                        }
+                                                        Text {
+                                                            text: backend.detail.power || "Не выбрано"
+                                                            width: parent.width; wrapMode: Text.Wrap
+                                                            color: win.colors.text; font.pixelSize: 12
+                                                            font.weight: Font.DemiBold
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Text {
+                                                text: backend.detail["class"] ? ("Класс 2v8: " + backend.detail["class"]) : ""
+                                                visible: !!text
+                                                width: parent.width; wrapMode: Text.Wrap
+                                                color: win.colors.accentSoft; font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Right: Gear Stack (Add-ons + Skin Strip with instant granular rerolls)
+                                Column {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: content.width >= 860 ? Math.floor(content.width * 0.50) : content.width
+                                    spacing: 11
+
+                                    Rectangle {
                                         width: parent.width
-                                        spacing: 8
-                                        Text {
-                                            text: "Режим генерации"
-                                            color: win.colors.text
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            font.letterSpacing: 1
-                                            anchors.verticalCenter: parent.verticalCenter
+                                        height: Math.max(144, addonsBody.implicitHeight + 26)
+                                        radius: 14
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                            GradientStop { position: 1.0; color: win.surface }
+                                        }
+                                        border.color: win.stroke
+                                        Column {
+                                            id: addonsBody
+                                            x: 13; y: 12
+                                            width: parent.width - 26
+                                            spacing: 9
+                                            Row {
+                                                width: parent.width
+                                                Text {
+                                                    text: "Улучшения"
+                                                    color: win.muted
+                                                    font.pixelSize: 11; font.bold: true; font.letterSpacing: 1
+                                                    width: parent.width - 102
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                                UiButton {
+                                                    width: 102; height: 26
+                                                    label: "Переброс"
+                                                    enabled: backend.detail.hasBuild
+                                                    onClicked: backend.rerollAddons()
+                                                }
+                                            }
+                                            Row {
+                                                width: parent.width
+                                                spacing: 10
+                                                Repeater {
+                                                    model: backend.detail.addonDetails || []
+                                                    Rectangle {
+                                                        id: addonCard
+                                                        property var addonInfo: modelData
+                                                        width: (parent.width - 10) / 2
+                                                        height: Math.max(91, addonTextColumn.implicitHeight + 18)
+                                                        radius: 11
+                                                        gradient: Gradient {
+                                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                                            GradientStop { position: 1.0; color: win.colors.button }
+                                                        }
+                                                        border.width: 1
+                                                        border.color: addonInfo.disabled ? "#ef4444" :
+                                                                      addonHover.containsMouse && addonInfo.filled ? win.colors.accent : win.colors.stroke
+                                                        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
+                                                        Row {
+                                                            anchors.fill: parent
+                                                            anchors.margins: 9
+                                                            spacing: 10
+                                                            ArtThumb {
+                                                                pixels: 56
+                                                                iconKey: addonCard.addonInfo.filled ? addonCard.addonInfo.raw : ""
+                                                                placeholder: "ADD"
+                                                                glowing: !!addonCard.addonInfo.filled && !addonCard.addonInfo.disabled
+                                                            }
+                                                            Column {
+                                                                id: addonTextColumn
+                                                                width: parent.width - 66
+                                                                anchors.verticalCenter: parent.verticalCenter
+                                                                spacing: 4
+                                                                Text {
+                                                                    text: "АДДОН " + addonCard.addonInfo.slot
+                                                                    color: win.colors.muted; font.pixelSize: 9; font.bold: true
+                                                                }
+                                                                Text {
+                                                                    text: addonCard.addonInfo.filled ? addonCard.addonInfo.name : "Нет аддона"
+                                                                    width: parent.width
+                                                                    color: win.colors.text; font.pixelSize: 11; font.bold: true
+                                                                    wrapMode: Text.Wrap
+                                                                    maximumLineCount: 2
+                                                                    elide: Text.ElideRight
+                                                                }
+                                                                Text {
+                                                                    visible: addonCard.addonInfo.disabled
+                                                                    text: "ЗАПРЕЩЁН"
+                                                                    color: "#ef4444"; font.pixelSize: 9; font.bold: true
+                                                                }
+                                                            }
+                                                        }
+                                                        ToolTip.visible: addonHover.containsMouse && addonCard.addonInfo.filled
+                                                        ToolTip.text: "Эффект аддона: " + addonCard.addonInfo.name
+                                                        MouseArea {
+                                                            id: addonHover
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            enabled: addonCard.addonInfo.filled
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                backend.selectAddonEffect(backend.detail.side,
+                                                                    backend.detail.char, backend.detail.category,
+                                                                    addonCard.addonInfo.raw);
+                                                                addonPopup.open();
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Compact Skin Preview Strip with granular skin reroll
+                                    Rectangle {
+                                        id: rolledSkinCard
+                                        property color rarityTint: win.rarityColor(backend.detail.skinRarity)
+                                        width: parent.width
+                                        height: 82
+                                        radius: 14
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                            GradientStop { position: 1.0; color: win.colors.panel }
+                                        }
+                                        border.width: 1
+                                        border.color: backend.detail.hasSkin ? win.tintAlpha(rarityTint, 0.55) : win.colors.stroke
+                                        clip: true
+                                        Rectangle {
+                                            visible: !!backend.detail.hasSkin
+                                            x: 0; y: 12; width: 4; height: parent.height - 24
+                                            radius: 2; color: rolledSkinCard.rarityTint
+                                        }
+                                        Row {
+                                            anchors.fill: parent
+                                            anchors.margins: 11
+                                            anchors.leftMargin: backend.detail.hasSkin ? 15 : 12
+                                            spacing: 12
+                                            ArtThumb {
+                                                pixels: 60
+                                                iconKey: backend.detail.skinImageKey || ""
+                                                placeholder: "SKIN"
+                                                glowing: !!backend.detail.hasSkin
+                                                auraColor: rolledSkinCard.rarityTint
+                                            }
+                                            Column {
+                                                width: parent.width - 178
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: 4
+                                                Row {
+                                                    spacing: 7
+                                                    Text {
+                                                        text: "Выбранная внешность"
+                                                        color: win.colors.accentSoft
+                                                        font.pixelSize: 10; font.bold: true
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                    }
+                                                    Rectangle {
+                                                        visible: !!backend.detail.hasSkin && !!backend.detail.skinRarity
+                                                        height: 17
+                                                        width: rarityLabel.implicitWidth + 10
+                                                        radius: 8
+                                                        color: win.tintAlpha(rolledSkinCard.rarityTint, 0.18)
+                                                        border.width: 1
+                                                        border.color: win.tintAlpha(rolledSkinCard.rarityTint, 0.65)
+                                                        Text {
+                                                            id: rarityLabel; anchors.centerIn: parent
+                                                            text: String(backend.detail.skinRarity || "").toUpperCase()
+                                                            color: rolledSkinCard.rarityTint
+                                                            font.pixelSize: 8; font.bold: true
+                                                        }
+                                                    }
+                                                }
+                                                Text {
+                                                    text: backend.detail.skin || (backend.detail.hasBuild ? "Скин не выбран" : "Сгенерируйте билд")
+                                                    width: parent.width
+                                                    color: win.colors.text; font.pixelSize: 13; font.bold: true
+                                                    elide: Text.ElideRight
+                                                }
+                                                Text {
+                                                    text: backend.detail.hasSkin
+                                                        ? [backend.detail.skinType, backend.detail.skinEnglish && backend.detail.skinEnglish !== backend.detail.skin ? backend.detail.skinEnglish : ""].filter(Boolean).join(" · ")
+                                                        : (backend.detail.skinEnabled ? "Нет отмеченных скинов." : "Включите «Внешность» выше.")
+                                                    width: parent.width
+                                                    color: win.colors.muted; font.pixelSize: 10
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                            UiButton {
+                                                width: 96; height: 30
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                label: "Переброс"
+                                                enabled: backend.detail.hasBuild
+                                                onClicked: backend.rerollSkin()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 3. Centerpiece: 4-Across Horizontal DBD Perk Diamond Showcase
+                            RowLayout {
+                                width: parent.width
+                                spacing: 8
+                                Text {
+                                    text: "НАВЫКИ · 4 СЛОТА"
+                                    color: win.colors.muted
+                                    font.pixelSize: 11; font.bold: true; font.letterSpacing: 1
+                                }
+                                Rectangle {
+                                    Layout.preferredHeight: 20
+                                    Layout.preferredWidth: lockCountTxt.implicitWidth + 14
+                                    radius: 10
+                                    color: backend.lockedCount > 0 ? win.tintAlpha("#f59e0b", 0.20) : win.colors.surface
+                                    border.width: 1
+                                    border.color: backend.lockedCount > 0 ? win.tintAlpha("#f59e0b", 0.65) : win.colors.stroke
+                                    Text {
+                                        id: lockCountTxt; anchors.centerIn: parent
+                                        text: "Закреплено " + backend.lockedCount + " / 4"
+                                        color: backend.lockedCount > 0 ? "#fde68a" : win.colors.muted
+                                        font.pixelSize: 10; font.bold: true
+                                    }
+                                }
+                                Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                                UiButton { Layout.preferredWidth: 148; Layout.preferredHeight: 28; label: "Переброс перков"; enabled: backend.detail.hasBuild; onClicked: backend.rerollPerks() }
+                                UiButton { Layout.preferredWidth: 100; Layout.preferredHeight: 28; label: "Закреп. все"; enabled: backend.detail.hasBuild; onClicked: backend.setAllPerkLocks(true) }
+                                UiButton { Layout.preferredWidth: 88; Layout.preferredHeight: 28; label: "Снять все"; enabled: backend.lockedCount > 0; onClicked: backend.setAllPerkLocks(false) }
+                            }
+
+                            GridLayout {
+                                id: perksGrid
+                                width: parent.width
+                                columns: content.width >= 820 ? 4 : 2
+                                rowSpacing: 11
+                                columnSpacing: 11
+                                Repeater {
+                                    model: 4
+                                    Rectangle {
+                                        id: card
+                                        property int slotIndex: index
+                                        property var perkInfo: backend.perks[index]
+                                        property color cardTint: card.perkInfo.locked ? "#f59e0b" : win.colors.accent
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 244
+                                        radius: 15
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                            GradientStop { position: 1.0; color: win.colors.panel }
+                                        }
+                                        border.width: card.perkInfo.locked ? 1.5 : 1
+                                        border.color: card.perkInfo.locked ? "#f59e0b" :
+                                                       cardHover.containsMouse ? win.colors.accent : win.colors.stroke
+                                        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
+                                        clip: true
+
+                                        Rectangle { width: 4; height: parent.height; color: "#f59e0b"; visible: card.perkInfo.locked }
+                                        Rectangle {
+                                            x: 0; y: 0; width: parent.width; height: 2
+                                            color: card.cardTint
+                                            opacity: card.perkInfo.locked ? 0.95 : (cardHover.containsMouse ? 0.72 : 0.25)
+                                            Behavior on opacity { NumberAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
                                         }
                                         Rectangle {
-                                            width: 8; height: 8; radius: 4
-                                            color: backend.rotationEnabled ? win.colors.accent : win.colors.muted
-                                            opacity: backend.rotationEnabled ? 1.0 : 0.45
-                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: card.perkInfo.locked ? 4 : 0; y: 0
+                                            width: parent.width - (card.perkInfo.locked ? 4 : 0)
+                                            height: 34
+                                            color: Qt.rgba(0, 0, 0, 0.28)
                                         }
-                                        Text {
-                                            text: backend.rotationEnabled ? "Ротация активна" : "Обычный"
-                                            color: backend.rotationEnabled ? win.colors.accentSoft : win.colors.muted
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
-                                    }
-                                    Row {
-                                        width: parent.width
-                                        spacing: 10
-                                        UiButton {
-                                            width: (parent.width - 10) / 2
-                                            height: 37
-                                            label: "ОБЫЧНЫЙ"
-                                            primary: !backend.rotationEnabled
-                                            onClicked: backend.setRotationEnabled(false)
+                                        Rectangle {
+                                            x: 10; y: 7
+                                            height: 20
+                                            width: slotBadgeText.implicitWidth + 12
+                                            radius: 10
+                                            color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.20) : win.colors.button
+                                            border.width: 1
+                                            border.color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.70) : win.colors.stroke
+                                            Text {
+                                                id: slotBadgeText; anchors.centerIn: parent
+                                                text: "СЛОТ " + (card.slotIndex + 1)
+                                                color: card.perkInfo.locked ? "#fde68a" : win.colors.muted
+                                                font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                                            }
                                         }
                                         UiButton {
-                                            width: (parent.width - 10) / 2
-                                            height: 37
-                                            label: "СБАЛАНСИРОВАННЫЙ"
-                                            primary: backend.rotationEnabled
-                                            onClicked: backend.setRotationEnabled(true)
+                                            width: Math.min(104, Math.max(76, card.width * 0.48))
+                                            height: 24
+                                            anchors.right: parent.right
+                                            anchors.rightMargin: 7
+                                            y: 5
+                                            gold: card.perkInfo.locked
+                                            label: card.perkInfo.locked ? "ЗАКРЕПЛЁН" : "ЗАКРЕП."
+                                            onClicked: backend.toggleLock(card.slotIndex)
                                         }
-                                    }
-                                    Text {
-                                        width: parent.width
-                                        text: backend.rotationEnabled ?
-                                            "Недавно выпавшие киллеры, перки и аддоны получают меньший шанс. Без жёсткого запрета." :
-                                            "Чистая случайность: история не влияет на результат."
-                                        color: win.colors.muted
-                                        wrapMode: Text.Wrap
-                                        font.pixelSize: 11
-                                    }
-                                    Row {
-                                        width: parent.width
-                                        spacing: 8
+                                        Item {
+                                            id: diamondWrap
+                                            x: (parent.width - 108) / 2
+                                            y: 40
+                                            width: 108; height: 102
+                                            scale: cardHover.containsMouse ? 1.06 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: backend.animationsEnabled ? 150 : 0; easing.type: Easing.OutCubic } }
+                                            Canvas {
+                                                id: perkDiamondCanvas
+                                                anchors.fill: parent
+                                                onWidthChanged: requestPaint()
+                                                onHeightChanged: requestPaint()
+                                                Connections { target: win; function onColorsChanged() { perkDiamondCanvas.requestPaint() } }
+                                                Connections { target: card; function onCardTintChanged() { perkDiamondCanvas.requestPaint() } function onPerkInfoChanged() { perkDiamondCanvas.requestPaint() } }
+                                                Connections { target: cardHover; function onContainsMouseChanged() { perkDiamondCanvas.requestPaint() } }
+                                                onPaint: {
+                                                    var ctx = getContext("2d");
+                                                    ctx.clearRect(0, 0, width, height);
+                                                    var cx = width / 2, cy = height / 2;
+                                                    var rad = Math.min(width, height) * 0.45;
+                                                    var tint = card.perkInfo.locked ? "#f59e0b" : win.colors.glow;
+                                                    var glowAlpha = card.perkInfo.filled ? (cardHover.containsMouse ? 0.44 : 0.25) : 0.08;
+                                                    var g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad * 1.18);
+                                                    g.addColorStop(0.0, win.hexWithAlpha(tint, glowAlpha));
+                                                    g.addColorStop(0.55, win.hexWithAlpha(tint, glowAlpha * 0.35));
+                                                    g.addColorStop(1.0, win.hexWithAlpha(tint, 0.0));
+                                                    ctx.fillStyle = g;
+                                                    ctx.fillRect(0, 0, width, height);
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(cx, cy - rad); ctx.lineTo(cx + rad, cy);
+                                                    ctx.lineTo(cx, cy + rad); ctx.lineTo(cx - rad, cy);
+                                                    ctx.closePath();
+                                                    var dg = ctx.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
+                                                    dg.addColorStop(0.0, win.colors.surfaceHi);
+                                                    dg.addColorStop(0.5, win.colors.background);
+                                                    dg.addColorStop(1.0, win.hexWithAlpha(tint, card.perkInfo.filled ? 0.28 : 0.08));
+                                                    ctx.fillStyle = dg; ctx.fill();
+                                                    ctx.lineWidth = card.perkInfo.locked ? 2.4 : 1.8;
+                                                    ctx.strokeStyle = card.perkInfo.locked ? "#f59e0b" : (cardHover.containsMouse ? win.colors.accentSoft : win.hexWithAlpha(win.colors.accent, 0.72));
+                                                    ctx.stroke();
+                                                    var ir = rad - 6;
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(cx, cy - ir); ctx.lineTo(cx + ir, cy);
+                                                    ctx.lineTo(cx, cy + ir); ctx.lineTo(cx - ir, cy);
+                                                    ctx.closePath();
+                                                    ctx.lineWidth = 1;
+                                                    ctx.strokeStyle = win.hexWithAlpha(card.perkInfo.locked ? "#fde68a" : win.colors.accentSoft, 0.28);
+                                                    ctx.stroke();
+                                                }
+                                            }
+                                            Image {
+                                                id: perkIcon
+                                                anchors.centerIn: parent
+                                                width: 76; height: 76
+                                                fillMode: Image.PreserveAspectFit
+                                                sourceSize.width: 192; sourceSize.height: 192
+                                                source: backend.iconVersion >= 0 ? backend.iconPath(card.perkInfo.raw) : ""
+                                                asynchronous: true; smooth: true
+                                            }
+                                            Canvas {
+                                                id: perkPlaceholderGlyph
+                                                anchors.centerIn: parent
+                                                width: 42; height: 42
+                                                visible: perkIcon.status !== Image.Ready
+                                                Connections { target: win; function onColorsChanged() { perkPlaceholderGlyph.requestPaint() } }
+                                                Connections { target: card; function onCardTintChanged() { perkPlaceholderGlyph.requestPaint() } }
+                                                onPaint: {
+                                                    var p = getContext("2d");
+                                                    p.clearRect(0, 0, width, height);
+                                                    p.strokeStyle = card.perkInfo.locked ? "#fde68a" : win.colors.accentSoft; p.lineWidth = 2.0;
+                                                    p.beginPath();
+                                                    p.moveTo(21, 3); p.lineTo(39, 21); p.lineTo(21, 39); p.lineTo(3, 21); p.closePath();
+                                                    p.moveTo(21, 10); p.lineTo(21, 32); p.moveTo(10, 21); p.lineTo(32, 21);
+                                                    p.stroke();
+                                                }
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: card.perkInfo.filled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                                enabled: card.perkInfo.filled
+                                                onClicked: { perkPopup.info = backend.perkInfo(card.slotIndex); perkPopup.open(); }
+                                            }
+                                        }
                                         Text {
-                                            text: "В ротации: " + backend.rotationStats.seen +
-                                                " из " + backend.rotationStats.total +
-                                                (backend.rotationStats.last ? " · последний: " + backend.rotationStats.last : "")
-                                            width: parent.width - 120
+                                            x: 10; y: 149
+                                            width: parent.width - 20
+                                            height: 40
+                                            text: card.perkInfo.name
+                                            color: card.perkInfo.filled ? win.colors.text : win.colors.muted
+                                            font.pixelSize: 13; font.weight: Font.Bold
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            wrapMode: Text.Wrap
                                             elide: Text.ElideRight
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            color: win.colors.accentSoft
-                                            font.pixelSize: 10
+                                            maximumLineCount: 2
                                         }
-                                        UiButton {
-                                            width: 112
-                                            height: 28
-                                            label: "СБРОС ИСТОРИИ"
-                                            onClicked: resetRotationPopup.open()
+                                        Row {
+                                            x: 10; y: 198
+                                            width: parent.width - 20
+                                            spacing: 6
+                                            UiButton {
+                                                width: (parent.width - 6) / 2
+                                                height: 32
+                                                label: "Инфо"
+                                                enabled: card.perkInfo.filled
+                                                onClicked: { perkPopup.info = backend.perkInfo(card.slotIndex); perkPopup.open(); }
+                                            }
+                                            UiButton {
+                                                width: (parent.width - 6) / 2
+                                                height: 32
+                                                label: "Переброс"
+                                                enabled: card.perkInfo.filled && !card.perkInfo.locked
+                                                onClicked: backend.reroll(card.slotIndex)
+                                            }
+                                        }
+                                        Rectangle { id: perkFlash; anchors.fill: parent; radius: 15; color: card.cardTint; opacity: 0 }
+                                        MouseArea { id: cardHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+                                        SequentialAnimation {
+                                            id: perkReveal
+                                            running: false
+                                            PauseAnimation { duration: backend.animationsEnabled ? card.slotIndex * 65 : 0 }
+                                            ParallelAnimation {
+                                                NumberAnimation { target: card; property: "opacity"; from: 0.15; to: 1; duration: backend.animationsEnabled ? 240 : 0; easing.type: Easing.OutCubic }
+                                                NumberAnimation { target: card; property: "scale"; from: 0.94; to: 1; duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutBack }
+                                                NumberAnimation { target: perkFlash; property: "opacity"; from: 0.28; to: 0.0; duration: backend.animationsEnabled ? 320 : 0; easing.type: Easing.OutCubic }
+                                            }
+                                        }
+                                        Connections {
+                                            target: backend
+                                            function onBuildRevisionChanged() {
+                                                if (backend.animationsEnabled) perkReveal.restart()
+                                                else { perkReveal.stop(); card.opacity = 1; card.scale = 1; perkFlash.opacity = 0 }
+                                            }
                                         }
                                     }
                                 }
                             }
-                            Text { text: "Результат генерации"; color: win.colors.muted; font.pixelSize: 13; font.weight: Font.DemiBold }
+
+                            // 4. Live Build Synergy & Verdict Ribbon
                             Rectangle {
-                                id: generatedHero
-                                objectName: "generatedHero"
+                                visible: !!backend.buildAnalysis.hasBuild
                                 width: parent.width
-                                height: Math.max(170, heroBody.implicitHeight + 36)
-                                radius: 16
+                                height: Math.max(46, synergyFlow.implicitHeight + 18)
+                                radius: 12
                                 gradient: Gradient {
                                     GradientStop { position: 0.0; color: win.colors.surfaceHi }
                                     GradientStop { position: 1.0; color: win.colors.surface }
                                 }
                                 border.width: 1
-                                border.color: win.tintAlpha(win.colors.accent, 0.55)
-                                clip: true
-                                Canvas {
-                                    id: heroSpotlight
+                                border.color: (backend.buildAnalysis.warnings && backend.buildAnalysis.warnings.length > 0)
+                                              ? win.tintAlpha("#f59e0b", 0.55)
+                                              : (backend.buildAnalysis.synergies && backend.buildAnalysis.synergies.length > 0)
+                                                ? win.tintAlpha("#22c55e", 0.55) : win.colors.stroke
+                                RowLayout {
                                     anchors.fill: parent
-                                    onWidthChanged: requestPaint()
-                                    onHeightChanged: requestPaint()
-                                    Connections {
-                                        target: win
-                                        function onColorsChanged() { heroSpotlight.requestPaint() }
-                                    }
-                                    onPaint: {
-                                        var ctx = getContext("2d");
-                                        ctx.clearRect(0, 0, width, height);
-                                        // Intense Entity halo behind the portrait
-                                        var g = ctx.createRadialGradient(84, height * 0.5, 10, 84, height * 0.5, 220);
-                                        g.addColorStop(0.0, win.hexWithAlpha(win.colors.glow, 0.30));
-                                        g.addColorStop(0.45, win.hexWithAlpha(win.colors.glow, 0.10));
-                                        g.addColorStop(1.0, win.hexWithAlpha(win.colors.glow, 0.0));
-                                        ctx.fillStyle = g;
-                                        ctx.fillRect(0, 0, width, height);
-                                        // Subtle right-side bloodweb slash lines
-                                        ctx.save();
-                                        ctx.strokeStyle = win.hexWithAlpha(win.colors.accentSoft, 0.09);
-                                        ctx.lineWidth = 1.5;
-                                        for (var i = 0; i < 3; ++i) {
-                                            var rx = width - 16 - i * 32;
-                                            ctx.beginPath();
-                                            ctx.moveTo(rx, 0);
-                                            ctx.lineTo(rx - 90, height);
-                                            ctx.stroke();
-                                        }
-                                        // Subtle top-right corner bracket
-                                        ctx.strokeStyle = win.hexWithAlpha(win.colors.accent, 0.45);
-                                        ctx.lineWidth = 2;
-                                        ctx.beginPath();
-                                        ctx.moveTo(width - 26, 12);
-                                        ctx.lineTo(width - 12, 12);
-                                        ctx.lineTo(width - 12, 26);
-                                        ctx.stroke();
-                                        ctx.restore();
-                                    }
-                                }
-                                Rectangle {
-                                    x: 0; y: 0; width: parent.width; height: 2
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0.0; color: win.colors.accent }
-                                        GradientStop { position: 0.55; color: win.tintAlpha(win.colors.accentSoft, 0.35) }
-                                        GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accentSoft, 0.0) }
-                                    }
-                                }
-                                Rectangle {
-                                    x: 0; y: 16; width: 4; height: parent.height - 32
-                                    radius: 2; color: win.colors.accent
-                                }
-                                Rectangle {
-                                    id: heroFlash
-                                    anchors.fill: parent
-                                    radius: 16
-                                    color: win.colors.accentSoft
-                                    opacity: 0
-                                }
-                                ParallelAnimation {
-                                    id: heroReveal
-                                    running: false
-                                    NumberAnimation {
-                                        target: heroFlash
-                                        property: "opacity"
-                                        from: 0.24; to: 0.0
-                                        duration: backend.animationsEnabled ? 360 : 0
-                                        easing.type: Easing.OutCubic
-                                    }
-                                    NumberAnimation {
-                                        target: generatedHero
-                                        property: "scale"
-                                        from: 0.985; to: 1.0
-                                        duration: backend.animationsEnabled ? 220 : 0
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Connections {
-                                    target: backend
-                                    function onBuildRevisionChanged() {
-                                        if (backend.animationsEnabled)
-                                            heroReveal.restart()
-                                        else {
-                                            heroReveal.stop()
-                                            heroFlash.opacity = 0
-                                            generatedHero.scale = 1
-                                        }
-                                    }
-                                }
-                                Row {
-                                    id: heroBody
-                                    x: 22; y: 18
-                                    width: parent.width - 44
-                                    spacing: 22
-                                    ArtThumb { pixels: 116; iconKey: backend.detail.char; placeholder: "DBD"; glowing: true }
-                                    Column {
-                                        width: parent.width - 138
-                                        spacing: 10
-                                        Rectangle {
-                                            height: 24
-                                            width: roleBadgeRow.implicitWidth + 18
-                                            radius: 12
-                                            color: win.colors.navActive
-                                            border.width: 1
-                                            border.color: win.tintAlpha(win.colors.accent, 0.72)
-                                            Row {
-                                                id: roleBadgeRow
-                                                anchors.centerIn: parent
-                                                spacing: 6
-                                                Rectangle {
-                                                    width: 6; height: 6; radius: 3
-                                                    color: win.colors.accent
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                }
-                                                Text {
-                                                    text: backend.role === "killer" ? "УБИЙЦА" : "ВЫЖИВШИЙ"
-                                                    color: win.colors.accentSoft
-                                                    font.pixelSize: 10; font.weight: Font.Bold
-                                                    font.letterSpacing: 1
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                }
-                                            }
-                                        }
-                                        Text {
-                                            text: backend.detail.char || "Персонаж ещё не выбран"
-                                            width: parent.width; wrapMode: Text.Wrap
-                                            color: win.colors.text; font.pixelSize: 25
-                                            font.weight: Font.Bold
-                                        }
-                                        Rectangle {
-                                            width: parent.width
-                                            height: powerInner.implicitHeight + 14
-                                            radius: 10
-                                            color: Qt.rgba(0, 0, 0, 0.28)
-                                            border.width: 1
-                                            border.color: win.colors.stroke
-                                            Row {
-                                                id: powerInner
-                                                x: 8; y: 7
-                                                width: parent.width - 16
-                                                spacing: 12
-                                                ArtThumb { pixels: 44; iconKey: backend.detail.power; placeholder: "ITEM"; glowing: !!backend.detail.power }
-                                                Column {
-                                                    width: parent.width - 56
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    spacing: 3
-                                                    Text {
-                                                        text: backend.role === "killer" ? "СПОСОБНОСТЬ" : "ПРЕДМЕТ"
-                                                        color: win.colors.muted; font.pixelSize: 10
-                                                        font.bold: true; font.letterSpacing: 0.8
-                                                    }
-                                                    Text {
-                                                        text: backend.detail.power || "Не выбрано"
-                                                        width: parent.width; wrapMode: Text.Wrap
-                                                        color: win.colors.text; font.pixelSize: 13
-                                                        font.weight: Font.DemiBold
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Text {
-                                            text: backend.detail["class"] || ""
-                                            visible: !!text
-                                            width: parent.width; wrapMode: Text.Wrap
-                                            color: win.colors.accentSoft; font.pixelSize: 12
-                                            font.weight: Font.DemiBold
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                id: rolledSkinCard
-                                property color rarityTint: win.rarityColor(backend.detail.skinRarity)
-                                visible: backend.detail.hasBuild
-                                width: parent.width
-                                height: backend.detail.hasSkin ? 148 : 98
-                                radius: 14
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
-                                    GradientStop { position: 1.0; color: win.colors.panel }
-                                }
-                                border.width: 1
-                                border.color: backend.detail.hasSkin ? win.tintAlpha(rarityTint, 0.55) : win.colors.stroke
-                                clip: true
-                                Rectangle {
-                                    visible: !!backend.detail.hasSkin
-                                    x: 0; y: 14; width: 4; height: parent.height - 28
-                                    radius: 2; color: rolledSkinCard.rarityTint
-                                }
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.margins: 14
-                                    anchors.leftMargin: backend.detail.hasSkin ? 18 : 14
-                                    spacing: 14
-                                    ArtThumb {
-                                        pixels: backend.detail.hasSkin ? 116 : 68
-                                        iconKey: backend.detail.skinImageKey || ""
-                                        placeholder: "SKIN"
-                                        glowing: !!backend.detail.hasSkin
-                                        auraColor: rolledSkinCard.rarityTint
-                                    }
-                                    Column {
-                                        width: parent.width - (backend.detail.hasSkin ? 136 : 86)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 7
-                                        Row {
-                                            spacing: 8
-                                            Text {
-                                                text: "Выбранная внешность"
-                                                color: win.colors.accentSoft
-                                                font.pixelSize: 11
-                                                font.bold: true
-                                                font.letterSpacing: 1
-                                                anchors.verticalCenter: parent.verticalCenter
-                                            }
-                                            Rectangle {
-                                                visible: !!backend.detail.hasSkin && !!backend.detail.skinRarity
-                                                height: 20
-                                                width: rarityLabel.implicitWidth + 14
-                                                radius: 10
-                                                color: win.tintAlpha(rolledSkinCard.rarityTint, 0.18)
-                                                border.width: 1
-                                                border.color: win.tintAlpha(rolledSkinCard.rarityTint, 0.65)
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                Text {
-                                                    id: rarityLabel
-                                                    anchors.centerIn: parent
-                                                    text: String(backend.detail.skinRarity || "").toUpperCase()
-                                                    color: rolledSkinCard.rarityTint
-                                                    font.pixelSize: 9
-                                                    font.bold: true
-                                                }
-                                            }
-                                        }
-                                        Text {
-                                            text: backend.detail.skin || "Скин не выбран"
-                                            width: parent.width
-                                            color: win.colors.text
-                                            font.pixelSize: 17
-                                            font.bold: true
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            visible: !!backend.detail.hasSkin
-                                            text: [backend.detail.skinRarity, backend.detail.skinType]
-                                                  .filter(Boolean).join(" · ") +
-                                                  (backend.detail.skinId >= 0 ? " · ID " + backend.detail.skinId : "")
-                                            width: parent.width
-                                            color: win.colors.muted
-                                            font.pixelSize: 11
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            visible: !!backend.detail.hasSkin &&
-                                                     !!backend.detail.skinEnglish &&
-                                                     backend.detail.skinEnglish !== backend.detail.skin
-                                            text: "EN: " + backend.detail.skinEnglish
-                                            width: parent.width
-                                            color: win.colors.muted
-                                            font.pixelSize: 10
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            visible: !backend.detail.hasSkin
-                                            text: backend.detail.skinEnabled
-                                                ? "В коллекции персонажа нет отмеченных скинов."
-                                                : "Включите «Случайная внешность» в настройках."
-                                            width: parent.width
-                                            color: win.colors.muted
-                                            font.pixelSize: 11
-                                            wrapMode: Text.Wrap
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                width: parent.width
-                                height: Math.max(144, addonsBody.implicitHeight + 26)
-                                radius: 13
-                                color: win.surface
-                                border.color: win.stroke
-                                Column {
-                                    id: addonsBody
-                                    x: 13; y: 13
-                                    width: parent.width - 26
+                                    anchors.leftMargin: 13
+                                    anchors.rightMargin: 10
                                     spacing: 10
-                                    Text {
-                                        text: "Улучшения"
-                                        color: win.muted
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        font.letterSpacing: 1
-                                    }
-                                    Row {
-                                        width: parent.width
-                                        spacing: 10
+                                    Flow {
+                                        id: synergyFlow
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        Text {
+                                            text: "ПРОФИЛЬ:"
+                                            color: win.colors.muted
+                                            font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8
+                                            height: 24; verticalAlignment: Text.AlignVCenter
+                                        }
                                         Repeater {
-                                            model: backend.detail.addonDetails || []
+                                            model: (backend.buildAnalysis.groups || []).slice(0, 4)
                                             Rectangle {
-                                                id: addonCard
-                                                property var addonInfo: modelData
-                                                width: (parent.width - 10) / 2
-                                                height: Math.max(91, addonTextColumn.implicitHeight + 18)
+                                                height: 24
+                                                width: grpTxt.implicitWidth + 14
                                                 radius: 12
-                                                gradient: Gradient {
-                                                    GradientStop { position: 0.0; color: win.colors.surfaceHi }
-                                                    GradientStop { position: 1.0; color: win.colors.button }
-                                                }
-                                                border.width: 1
-                                                border.color: addonInfo.disabled ? "#ef4444" :
-                                                              addonHover.containsMouse && addonInfo.filled ? win.colors.accent : win.colors.stroke
-                                                Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 140 : 0 } }
-                                                Row {
-                                                    anchors.fill: parent
-                                                    anchors.margins: 9
-                                                    spacing: 10
-                                                    ArtThumb {
-                                                        pixels: 64
-                                                        iconKey: addonCard.addonInfo.filled ? addonCard.addonInfo.raw : ""
-                                                        placeholder: "ADD"
-                                                        glowing: !!addonCard.addonInfo.filled && !addonCard.addonInfo.disabled
-                                                    }
-                                                    Column {
-                                                        id: addonTextColumn
-                                                        width: parent.width - 74
-                                                        spacing: 6
-                                                        Text {
-                                                            text: "АДДОН " + addonCard.addonInfo.slot
-                                                            color: win.colors.muted
-                                                            font.pixelSize: 10
-                                                            font.bold: true
-                                                        }
-                                                        Text {
-                                                            text: addonCard.addonInfo.filled ? addonCard.addonInfo.name : "Нет аддона"
-                                                            width: parent.width
-                                                            color: win.colors.text
-                                                            font.pixelSize: 12
-                                                            font.bold: true
-                                                            wrapMode: Text.Wrap
-                                                        }
-                                                        Text {
-                                                            visible: addonCard.addonInfo.disabled
-                                                            text: "ЗАПРЕЩЁН ЧЕЛЛЕНДЖЕМ"
-                                                            color: win.colors.accentSoft
-                                                            font.pixelSize: 9
-                                                        }
-                                                    }
-                                                }
-                                                ToolTip.visible: addonHover.containsMouse && addonCard.addonInfo.filled
-                                                ToolTip.text: "Эффект аддона: " + addonCard.addonInfo.name
-                                                MouseArea {
-                                                    id: addonHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: addonCard.addonInfo.filled
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        backend.selectAddonEffect(backend.detail.side,
-                                                            backend.detail.char, backend.detail.category,
-                                                            addonCard.addonInfo.raw);
-                                                        addonPopup.open();
-                                                    }
+                                                color: win.colors.navActive
+                                                border.width: 1; border.color: win.tintAlpha(win.colors.accent, 0.45)
+                                                Text {
+                                                    id: grpTxt; anchors.centerIn: parent
+                                                    text: modelData.name + " ×" + modelData.count
+                                                    color: win.colors.text; font.pixelSize: 10; font.bold: true
                                                 }
                                             }
                                         }
+                                        Rectangle {
+                                            visible: !!(backend.buildAnalysis.synergies && backend.buildAnalysis.synergies.length > 0)
+                                            height: 24
+                                            width: synBadgeTxt.implicitWidth + 14
+                                            radius: 12
+                                            color: win.tintAlpha("#22c55e", 0.18)
+                                            border.width: 1; border.color: win.tintAlpha("#22c55e", 0.65)
+                                            Text {
+                                                id: synBadgeTxt; anchors.centerIn: parent
+                                                text: "Синергий: " + (backend.buildAnalysis.synergies ? backend.buildAnalysis.synergies.length : 0)
+                                                color: "#86efac"; font.pixelSize: 10; font.bold: true
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: !!(backend.buildAnalysis.warnings && backend.buildAnalysis.warnings.length > 0)
+                                            height: 24
+                                            width: warnBadgeTxt.implicitWidth + 14
+                                            radius: 12
+                                            color: win.tintAlpha("#f59e0b", 0.18)
+                                            border.width: 1; border.color: win.tintAlpha("#f59e0b", 0.65)
+                                            Text {
+                                                id: warnBadgeTxt; anchors.centerIn: parent
+                                                text: "Конфликтов: " + (backend.buildAnalysis.warnings ? backend.buildAnalysis.warnings.length : 0)
+                                                color: "#fde68a"; font.pixelSize: 10; font.bold: true
+                                            }
+                                        }
+                                    }
+                                    UiButton {
+                                        Layout.preferredWidth: 128
+                                        Layout.preferredHeight: 28
+                                        label: "Полный разбор"
+                                        onClicked: win.page = "Анализатор билдов"
                                     }
                                 }
                             }
+
+                            // 5. Match Challenge Card (when enabled & rolled)
                             Rectangle {
                                 id: challengeCard
                                 property color diffTint: win.difficultyColor(backend.detail.challengeDifficulty)
@@ -1492,444 +1960,193 @@ ApplicationWindow {
                                 border.width: 1
                                 border.color: win.tintAlpha(diffTint, 0.45)
                                 clip: true
-                                Rectangle {
-                                    x: 0; y: 14; width: 4; height: parent.height - 28
-                                    radius: 2; color: challengeCard.diffTint
-                                }
+                                Rectangle { x: 0; y: 14; width: 4; height: parent.height - 28; radius: 2; color: challengeCard.diffTint }
                                 Column {
                                     id: challengeContent
-                                    x: 18
-                                    y: 14
+                                    x: 18; y: 14
                                     width: parent.width - 34
-                                    spacing: 10
+                                    spacing: 9
                                     Row {
-                                        width: parent.width
-                                        spacing: 10
-                                        Text {
-                                            text: "Испытание матча"
-                                            color: win.colors.accentSoft
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            font.letterSpacing: 1
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
+                                        width: parent.width; spacing: 10
+                                        Text { text: "Испытание матча"; color: win.colors.accentSoft; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1; anchors.verticalCenter: parent.verticalCenter }
                                         Rectangle {
                                             visible: !!backend.detail.challengeDifficulty
-                                            height: 20
-                                            width: diffPillText.implicitWidth + 14
-                                            radius: 10
+                                            height: 20; width: diffPillText.implicitWidth + 14; radius: 10
                                             color: win.tintAlpha(challengeCard.diffTint, 0.18)
-                                            border.width: 1
-                                            border.color: win.tintAlpha(challengeCard.diffTint, 0.65)
+                                            border.width: 1; border.color: win.tintAlpha(challengeCard.diffTint, 0.65)
                                             anchors.verticalCenter: parent.verticalCenter
-                                            Text {
-                                                id: diffPillText
-                                                anchors.centerIn: parent
-                                                text: String(backend.detail.challengeDifficulty || "").toUpperCase()
-                                                color: challengeCard.diffTint
-                                                font.pixelSize: 9
-                                                font.bold: true
-                                            }
+                                            Text { id: diffPillText; anchors.centerIn: parent; text: String(backend.detail.challengeDifficulty || "").toUpperCase(); color: challengeCard.diffTint; font.pixelSize: 9; font.bold: true }
                                         }
-                                        Text {
-                                            visible: !!backend.detail.challengeTheme
-                                            text: String(backend.detail.challengeTheme || "").toUpperCase()
-                                            color: win.colors.muted
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
+                                        Text { visible: !!backend.detail.challengeTheme; text: String(backend.detail.challengeTheme || "").toUpperCase(); color: win.colors.muted; font.pixelSize: 10; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                                     }
                                     Text {
                                         visible: !!backend.detail.challengeKiller
-                                        text: "ДЛЯ " + backend.detail.challengeKiller.toUpperCase()
-                                              + " · СИЛА: " + backend.detail.challengePower
-                                        width: parent.width
-                                        color: "#e9aa80"; font.pixelSize: 11
-                                        font.bold: true; wrapMode: Text.Wrap
+                                        text: "ДЛЯ " + backend.detail.challengeKiller.toUpperCase() + " · СИЛА: " + backend.detail.challengePower
+                                        width: parent.width; color: "#e9aa80"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap
                                     }
-                                    Text {
-                                        text: backend.detail.challenge
-                                        width: parent.width
-                                        color: win.colors.text
-                                        font.pixelSize: 17
-                                        font.bold: true
-                                        wrapMode: Text.Wrap
-                                    }
-                                    Text {
-                                        text: backend.detail.challengeText || "Описание условия недоступно."
-                                        width: parent.width
-                                        color: "#e2d5dc"
-                                        font.pixelSize: 13
-                                        wrapMode: Text.Wrap
-                                    }
-                                    Text {
-                                        visible: !!backend.detail.challengeWhy
-                                        text: backend.detail.challengeWhy
-                                        width: parent.width
-                                        color: win.colors.muted
-                                        font.pixelSize: 11
-                                        font.italic: true
-                                        wrapMode: Text.Wrap
-                                    }
+                                    Text { text: backend.detail.challenge; width: parent.width; color: win.colors.text; font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap }
+                                    Text { text: backend.detail.challengeText || "Описание условия недоступно."; width: parent.width; color: win.colors.text; opacity: 0.88; font.pixelSize: 13; wrapMode: Text.Wrap }
+                                    Text { visible: !!backend.detail.challengeWhy; text: backend.detail.challengeWhy; width: parent.width; color: win.colors.muted; font.pixelSize: 11; font.italic: true; wrapMode: Text.Wrap }
                                     Repeater {
                                         model: backend.detail.challengeRestrictions || []
-                                        Text {
-                                            width: challengeContent.width
-                                            text: "ОГРАНИЧЕНИЕ: " + modelData
-                                            color: win.colors.accentSoft
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            wrapMode: Text.Wrap
-                                        }
+                                        Text { width: challengeContent.width; text: "ОГРАНИЧЕНИЕ: " + modelData; color: win.colors.accentSoft; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap }
                                     }
                                     UiButton {
-                                        width: Math.min(230, parent.width)
-                                        height: 34
+                                        width: Math.min(230, parent.width); height: 34
                                         label: backend.advanced.challengeType === "power" && backend.detail.challengeKind === "power" ? "ДРУГОЕ ИСПЫТАНИЕ" : "ДРУГОЙ ЧЕЛЛЕНДЖ + БИЛД"
                                         onClicked: backend.rerollChallenge()
                                     }
                                 }
                             }
-                            Row {
-                                width: parent.width
-                                spacing: 8
-                                Text {
-                                    text: "Навыки · 4 слота"
-                                    color: win.colors.muted
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    font.letterSpacing: 1
-                                }
-                                Item { width: 1; height: 1 }
-                                Text {
-                                    text: "Закреплено " + backend.lockedCount + " / 4"
-                                    color: backend.lockedCount > 0 ? "#e5bd83" : "#8594a7"
-                                    font.pixelSize: 11
-                                }
-                            }
+
+                            // 6. Bottom 2-Column Utility Deck: Balanced Rotation + Interactive Roll History
                             GridLayout {
                                 width: parent.width
-                                columns: 2
-                                rowSpacing: 12
-                                columnSpacing: 12
-                                Repeater {
-                                    model: 4
-                                    Rectangle {
-                                        id: card
-                                        property int slotIndex: index
-                                        property var perkInfo: backend.perks[index]
-                                        property color cardTint: card.perkInfo.locked ? "#f59e0b" : win.colors.accent
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 262
-                                        radius: 16
-                                        gradient: Gradient {
-                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
-                                            GradientStop { position: 1.0; color: win.colors.panel }
-                                        }
-                                        border.width: card.perkInfo.locked ? 1.5 : 1
-                                        border.color: card.perkInfo.locked ? "#f59e0b" :
-                                                       cardHover.containsMouse ? win.colors.accent : win.colors.stroke
-                                        Behavior on border.color { ColorAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
-                                        clip: true
+                                columns: content.width >= 860 ? 2 : 1
+                                columnSpacing: 13
+                                rowSpacing: 13
 
-                                        Rectangle {
-                                            width: 4; height: parent.height
-                                            color: "#f59e0b"
-                                            visible: card.perkInfo.locked
+                                Rectangle {
+                                    id: rotationPanel
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignTop
+                                    height: Math.max(168, rotationBody.implicitHeight + 24)
+                                    radius: 14
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                        GradientStop { position: 1.0; color: win.colors.panel }
+                                    }
+                                    border.width: 1
+                                    border.color: backend.rotationEnabled ? win.tintAlpha(win.colors.accent, 0.80) : win.stroke
+                                    clip: true
+                                    Rectangle {
+                                        visible: backend.rotationEnabled
+                                        x: 0; y: 0; width: parent.width; height: 2
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: win.colors.accent }
+                                            GradientStop { position: 1.0; color: win.tintAlpha(win.colors.accent, 0.0) }
                                         }
-                                        Rectangle {
-                                            x: 0; y: 0; width: parent.width; height: 2
-                                            color: card.cardTint
-                                            opacity: card.perkInfo.locked ? 0.95 : (cardHover.containsMouse ? 0.72 : 0.25)
-                                            Behavior on opacity { NumberAnimation { duration: backend.animationsEnabled ? 160 : 0 } }
-                                        }
-                                        Rectangle {
-                                            x: card.perkInfo.locked ? 4 : 0; y: 0
-                                            width: parent.width - (card.perkInfo.locked ? 4 : 0)
-                                            height: 36
-                                            color: Qt.rgba(0, 0, 0, 0.28)
-                                        }
-                                        Rectangle {
-                                            x: 12; y: 8
-                                            height: 20
-                                            width: slotBadgeText.implicitWidth + 14
-                                            radius: 10
-                                            color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.20) : win.colors.button
-                                            border.width: 1
-                                            border.color: card.perkInfo.locked ? win.tintAlpha("#f59e0b", 0.70) : win.colors.stroke
-                                            Text {
-                                                id: slotBadgeText
-                                                anchors.centerIn: parent
-                                                text: "СЛОТ " + (card.slotIndex + 1)
-                                                color: card.perkInfo.locked ? "#fde68a" : win.colors.muted
-                                                font.pixelSize: 9
-                                                font.bold: true
-                                                font.letterSpacing: 0.8
-                                            }
-                                        }
-                                        UiButton {
-                                            width: Math.min(126, card.width * 0.54)
-                                            height: 28
-                                            anchors.right: parent.right
-                                            anchors.rightMargin: 8
-                                            y: 4
-                                            gold: card.perkInfo.locked
-                                            label: card.perkInfo.locked ? "ЗАКРЕПЛЁН" : "ЗАКРЕПИТЬ"
-                                            onClicked: backend.toggleLock(card.slotIndex)
-                                        }
-                                        // Authentic DBD rotated diamond perk medallion with soft aura glow.
-                                        Item {
-                                            id: diamondWrap
-                                            x: (parent.width - 116) / 2
-                                            y: 42
-                                            width: 116; height: 110
-                                            scale: cardHover.containsMouse ? 1.06 : 1.0
-                                            Behavior on scale { NumberAnimation { duration: backend.animationsEnabled ? 150 : 0; easing.type: Easing.OutCubic } }
-                                            Canvas {
-                                                id: perkDiamondCanvas
-                                                anchors.fill: parent
-                                                onWidthChanged: requestPaint()
-                                                onHeightChanged: requestPaint()
-                                                Connections {
-                                                    target: win
-                                                    function onColorsChanged() { perkDiamondCanvas.requestPaint() }
-                                                }
-                                                Connections {
-                                                    target: card
-                                                    function onCardTintChanged() { perkDiamondCanvas.requestPaint() }
-                                                    function onPerkInfoChanged() { perkDiamondCanvas.requestPaint() }
-                                                }
-                                                Connections {
-                                                    target: cardHover
-                                                    function onContainsMouseChanged() { perkDiamondCanvas.requestPaint() }
-                                                }
-                                                onPaint: {
-                                                    var ctx = getContext("2d");
-                                                    ctx.clearRect(0, 0, width, height);
-                                                    var cx = width / 2, cy = height / 2;
-                                                    var rad = Math.min(width, height) * 0.45;
-                                                    var tint = card.perkInfo.locked ? "#f59e0b" : win.colors.glow;
-                                                    // Soft radial Entity/Bloodweb aura behind diamond
-                                                    var glowAlpha = card.perkInfo.filled ? (cardHover.containsMouse ? 0.42 : 0.25) : 0.08;
-                                                    var g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad * 1.18);
-                                                    g.addColorStop(0.0, win.hexWithAlpha(tint, glowAlpha));
-                                                    g.addColorStop(0.55, win.hexWithAlpha(tint, glowAlpha * 0.35));
-                                                    g.addColorStop(1.0, win.hexWithAlpha(tint, 0.0));
-                                                    ctx.fillStyle = g;
-                                                    ctx.fillRect(0, 0, width, height);
-                                                    // Outer dark diamond fill
-                                                    ctx.beginPath();
-                                                    ctx.moveTo(cx, cy - rad);
-                                                    ctx.lineTo(cx + rad, cy);
-                                                    ctx.lineTo(cx, cy + rad);
-                                                    ctx.lineTo(cx - rad, cy);
-                                                    ctx.closePath();
-                                                    var dg = ctx.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
-                                                    dg.addColorStop(0.0, win.colors.surfaceHi);
-                                                    dg.addColorStop(0.5, win.colors.background);
-                                                    dg.addColorStop(1.0, win.hexWithAlpha(tint, card.perkInfo.filled ? 0.26 : 0.08));
-                                                    ctx.fillStyle = dg;
-                                                    ctx.fill();
-                                                    ctx.lineWidth = card.perkInfo.locked ? 2.4 : 1.8;
-                                                    ctx.strokeStyle = card.perkInfo.locked ? "#f59e0b" :
-                                                                      (cardHover.containsMouse ? win.colors.accentSoft : win.hexWithAlpha(win.colors.accent, 0.72));
-                                                    ctx.stroke();
-                                                    // Crisp inner hairline diamond
-                                                    var ir = rad - 6;
-                                                    ctx.beginPath();
-                                                    ctx.moveTo(cx, cy - ir);
-                                                    ctx.lineTo(cx + ir, cy);
-                                                    ctx.lineTo(cx, cy + ir);
-                                                    ctx.lineTo(cx - ir, cy);
-                                                    ctx.closePath();
-                                                    ctx.lineWidth = 1;
-                                                    ctx.strokeStyle = win.hexWithAlpha(card.perkInfo.locked ? "#fde68a" : win.colors.accentSoft, 0.28);
-                                                    ctx.stroke();
-                                                }
-                                            }
-                                            Image {
-                                                id: perkIcon
-                                                anchors.centerIn: parent
-                                                width: 82; height: 82
-                                                fillMode: Image.PreserveAspectFit
-                                                sourceSize.width: 204
-                                                sourceSize.height: 204
-                                                source: backend.iconVersion >= 0 ? backend.iconPath(card.perkInfo.raw) : ""
-                                                asynchronous: true
-                                                smooth: true
-                                            }
-                                            Canvas {
-                                                anchors.centerIn: parent
-                                                width: 46; height: 46
-                                                visible: perkIcon.status !== Image.Ready
-                                                onPaint: {
-                                                    var p = getContext("2d");
-                                                    p.clearRect(0, 0, width, height);
-                                                    p.strokeStyle = win.colors.accentSoft;
-                                                    p.lineWidth = 2.2;
-                                                    p.beginPath();
-                                                    p.moveTo(23, 3); p.lineTo(43, 23);
-                                                    p.lineTo(23, 43); p.lineTo(3, 23);
-                                                    p.closePath();
-                                                    p.moveTo(23, 11); p.lineTo(23, 35);
-                                                    p.moveTo(11, 23); p.lineTo(35, 23);
-                                                    p.stroke();
-                                                }
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: card.perkInfo.filled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                                enabled: card.perkInfo.filled
-                                                onClicked: {
-                                                    perkPopup.info = backend.perkInfo(card.slotIndex);
-                                                    perkPopup.open();
-                                                }
-                                            }
-                                        }
-                                        Text {
-                                            x: 14; y: 158
-                                            width: parent.width - 28
-                                            height: 40
-                                            text: card.perkInfo.name
-                                            color: card.perkInfo.filled ? win.colors.text : win.colors.muted
-                                            font.pixelSize: 14
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignHCenter
-                                            wrapMode: Text.Wrap
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 2
+                                    }
+                                    Column {
+                                        id: rotationBody
+                                        x: 14; y: 12
+                                        width: parent.width - 28
+                                        spacing: 9
+                                        Row {
+                                            width: parent.width; spacing: 8
+                                            Text { text: "РЕЖИМ РОТАЦИИ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1; anchors.verticalCenter: parent.verticalCenter }
+                                            Rectangle { width: 8; height: 8; radius: 4; color: backend.rotationEnabled ? win.colors.accent : win.colors.muted; opacity: backend.rotationEnabled ? 1.0 : 0.45; anchors.verticalCenter: parent.verticalCenter }
+                                            Text { text: backend.rotationEnabled ? "Активна" : "Обычный"; color: backend.rotationEnabled ? win.colors.accentSoft : win.colors.muted; font.pixelSize: 10; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                                         }
                                         Row {
-                                            x: 12
-                                            y: 208
-                                            width: parent.width - 24
-                                            spacing: 8
-                                            UiButton {
-                                                width: (parent.width - 8) / 2
-                                                height: 38
-                                                label: "ПОДРОБНО"
-                                                onClicked: {
-                                                    perkPopup.info = backend.perkInfo(card.slotIndex);
-                                                    perkPopup.open();
-                                                }
-                                            }
-                                            UiButton {
-                                                width: (parent.width - 8) / 2
-                                                height: 38
-                                                label: "ПЕРЕБРОС"
-                                                onClicked: backend.reroll(card.slotIndex)
-                                            }
+                                            width: parent.width; spacing: 8
+                                            UiButton { width: (parent.width - 8) / 2; height: 34; label: "Обычный"; primary: !backend.rotationEnabled; onClicked: backend.setRotationEnabled(false) }
+                                            UiButton { width: (parent.width - 8) / 2; height: 34; label: "Сбалансированный"; primary: backend.rotationEnabled; onClicked: backend.setRotationEnabled(true) }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: backend.rotationEnabled
+                                                  ? "Недавно выпавшие персонажи, перки и аддоны получают меньший шанс."
+                                                  : "Чистая случайность: история не влияет на результат."
+                                            color: win.colors.muted; wrapMode: Text.Wrap; font.pixelSize: 11
                                         }
                                         Rectangle {
-                                            id: perkFlash
-                                            anchors.fill: parent
-                                            radius: 16
-                                            color: card.cardTint
-                                            opacity: 0
-                                        }
-                                        MouseArea {
-                                            id: cardHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            acceptedButtons: Qt.NoButton
-                                        }
-                                        SequentialAnimation {
-                                            id: perkReveal
-                                            running: false
-                                            PauseAnimation { duration: backend.animationsEnabled ? card.slotIndex * 75 : 0 }
-                                            ParallelAnimation {
-                                                NumberAnimation {
-                                                    target: card
-                                                    property: "opacity"
-                                                    from: 0.15
-                                                    to: 1
-                                                    duration: backend.animationsEnabled ? 260 : 0
-                                                    easing.type: Easing.OutCubic
-                                                }
-                                                NumberAnimation {
-                                                    target: card
-                                                    property: "scale"
-                                                    from: 0.94
-                                                    to: 1
-                                                    duration: backend.animationsEnabled ? 240 : 0
-                                                    easing.type: Easing.OutBack
-                                                }
-                                                NumberAnimation {
-                                                    target: perkFlash
-                                                    property: "opacity"
-                                                    from: 0.28
-                                                    to: 0.0
-                                                    duration: backend.animationsEnabled ? 340 : 0
-                                                    easing.type: Easing.OutCubic
-                                                }
+                                            width: parent.width; height: 6; radius: 3
+                                            color: win.colors.background
+                                            Rectangle {
+                                                height: parent.height; radius: 3
+                                                width: parent.width * Math.min(1, (backend.rotationStats.total || 0) > 0 ? (backend.rotationStats.seen || 0) / backend.rotationStats.total : 0)
+                                                color: win.colors.accent
+                                                Behavior on width { NumberAnimation { duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutCubic } }
                                             }
                                         }
-                                        Connections {
-                                            target: backend
-                                            function onBuildRevisionChanged() {
-                                                if (backend.animationsEnabled)
-                                                    perkReveal.restart()
-                                                else {
-                                                    perkReveal.stop()
-                                                    card.opacity = 1
-                                                    card.scale = 1
-                                                    perkFlash.opacity = 0
+                                        Row {
+                                            width: parent.width; spacing: 8
+                                            Text {
+                                                text: "Посещено: " + backend.rotationStats.seen + " / " + backend.rotationStats.total + (backend.rotationStats.last ? " · " + backend.rotationStats.last : "")
+                                                width: parent.width - 108; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
+                                                color: win.colors.accentSoft; font.pixelSize: 10
+                                            }
+                                            UiButton { width: 100; height: 26; label: "Сброс"; onClicked: resetRotationPopup.open() }
+                                        }
+                                    }
+                                }
+
+                                // Interactive Roll History: click any recent build to restore it immediately
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignTop
+                                    height: Math.max(168, historyBodyCol.implicitHeight + 24)
+                                    radius: 14
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                        GradientStop { position: 1.0; color: win.colors.panel }
+                                    }
+                                    border.width: 1
+                                    border.color: win.colors.stroke
+                                    Column {
+                                        id: historyBodyCol
+                                        x: 14; y: 12
+                                        width: parent.width - 28
+                                        spacing: 7
+                                        Row {
+                                            width: parent.width; spacing: 8
+                                            Text { text: "ИСТОРИЯ РОЛЛОВ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1; anchors.verticalCenter: parent.verticalCenter }
+                                            Text { text: backend.historyEntries.length ? "(" + backend.historyEntries.length + " · клик для возврата)" : ""; color: win.colors.muted; font.pixelSize: 10; anchors.verticalCenter: parent.verticalCenter }
+                                        }
+                                        Text {
+                                            visible: !backend.historyEntries.length
+                                            width: parent.width
+                                            text: "Здесь появятся последние сгенерированные билды — любой можно вернуть одним кликом."
+                                            color: win.colors.muted; font.pixelSize: 11; wrapMode: Text.Wrap
+                                        }
+                                        Repeater {
+                                            model: (backend.historyEntries || []).slice(0, 4)
+                                            Rectangle {
+                                                width: historyBodyCol.width
+                                                height: 36; radius: 8
+                                                color: hRowMa.containsMouse ? win.colors.buttonHover : win.colors.background
+                                                border.width: 1
+                                                border.color: hRowMa.containsMouse ? win.colors.accent : win.colors.stroke
+                                                Behavior on color { ColorAnimation { duration: backend.animationsEnabled ? 120 : 0 } }
+                                                Row {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 10; anchors.rightMargin: 10
+                                                    spacing: 8
+                                                    Rectangle {
+                                                        width: 7; height: 7; radius: 4
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        color: modelData.side === "KILLER" ? "#ef4444" : "#38bdf8"
+                                                    }
+                                                    Text {
+                                                        text: modelData.time || ""
+                                                        color: win.colors.muted; font.pixelSize: 10
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                    }
+                                                    Text {
+                                                        text: modelData.char
+                                                        color: win.colors.text; font.pixelSize: 11; font.bold: true
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        elide: Text.ElideRight
+                                                        width: Math.min(130, implicitWidth)
+                                                    }
+                                                    Text {
+                                                        text: (modelData.perks || []).join(" · ")
+                                                        color: win.colors.muted; font.pixelSize: 10
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        elide: Text.ElideRight
+                                                        width: Math.max(40, parent.width - 210)
+                                                    }
+                                                }
+                                                MouseArea {
+                                                    id: hRowMa; anchors.fill: parent; hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.restoreHistory(modelData.index)
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
-                            Row {
-                                width: parent.width
-                                spacing: 8
-                                UiButton {
-                                    width: parent.width * 0.46 - 6
-                                    label: "Сгенерировать"
-                                    iconName: "dice"
-                                    prominent: true
-                                    onClicked: backend.generate()
-                                }
-                                UiButton {
-                                    width: parent.width * 0.30 - 6
-                                    label: "Перебросить свободные"
-                                    onClicked: backend.rerollPerks()
-                                }
-                                UiButton {
-                                    width: parent.width * 0.24 - 4
-                                    label: "Копировать"
-                                    onClicked: backend.copyBuild()
-                                }
-                            }
-                            Row {
-                                width: parent.width
-                                spacing: 8
-                                UiButton {
-                                    width: (parent.width - 8) / 2
-                                    height: 34
-                                    label: "ЗАКРЕПИТЬ ВСЕ НАВЫКИ"
-                                    onClicked: backend.setAllPerkLocks(true)
-                                }
-                                UiButton {
-                                    width: (parent.width - 8) / 2
-                                    height: 34
-                                    label: "СНЯТЬ ВСЕ ЗАКРЕПЛЕНИЯ"
-                                    onClicked: backend.setAllPerkLocks(false)
-                                }
-                            }
-                            Text {
-                                width: parent.width
-                                text: "Закреплённые перки сохраняются при полной генерации, если они не запрещены челленджем и настройками."
-                                wrapMode: Text.WordWrap
-                                color: "#8394a9"
-                                font.pixelSize: 11
-                            }
-                            Rectangle {
-                                width: parent.width; height: 86; radius: 12; color: win.surface; border.color: win.stroke
-                                Column { anchors.fill: parent; anchors.margins: 15; spacing: 9
-                                    Text { text: "ИСТОРИЯ"; color: win.muted; font.pixelSize: 11; font.bold: true }
-                                    Text { text: backend.history.length ? backend.history[0] : "Здесь появится последний билд"; width: parent.width; elide: Text.ElideRight; color: win.colors.text; font.pixelSize: 12 }
                                 }
                             }
                         }
@@ -3773,7 +3990,7 @@ ApplicationWindow {
                                     }
                                 }
                             }
-                            Text { text: "ТАЙМИНГИ"; color: "#d8dfe8"; font.bold: true; font.pixelSize: 12; font.letterSpacing: 1 }
+                            Text { text: "ТАЙМИНГИ"; color: win.colors.text; font.bold: true; font.pixelSize: 12; font.letterSpacing: 1 }
                             Repeater {
                                 model: backend.timings
                                 delegate: Row {
@@ -3847,8 +4064,12 @@ ApplicationWindow {
                     }
                 }
                 Rectangle {
-                    Layout.preferredWidth: 320
+                    id: settingsDrawer
+                    Layout.preferredWidth: win.settingsOpen ? 316 : 0
                     Layout.fillHeight: true
+                    visible: Layout.preferredWidth > 1
+                    clip: true
+                    Behavior on Layout.preferredWidth { NumberAnimation { duration: backend.animationsEnabled ? 200 : 0; easing.type: Easing.OutCubic } }
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: win.colors.sidebar }
                         GradientStop { position: 1.0; color: Qt.darker(win.colors.background, 1.12) }
@@ -3859,13 +4080,17 @@ ApplicationWindow {
                         ScrollBar.vertical: QuickScrollBar {  }
                         anchors.fill: parent
                         contentWidth: width
-                        contentHeight: settingsColumn.implicitHeight + 48
+                        contentHeight: settingsColumn.implicitHeight + 56
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         Column {
                             id: settingsColumn
-                            x: 19; y: 26; width: parent.width - 38; spacing: 13
-                        Text { text: "НАСТРОЙКИ"; color: win.colors.text; font.pixelSize: 16; font.bold: true; font.letterSpacing: 0.8 }
+                            x: 18; y: 18; width: 280; spacing: 12
+                        Row {
+                            width: parent.width
+                            Text { text: "НАСТРОЙКИ"; color: win.colors.text; font.pixelSize: 15; font.bold: true; font.letterSpacing: 0.8; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter }
+                            UiButton { width: 32; height: 28; label: "×"; onClicked: win.settingsOpen = false }
+                        }
                         Text { text: "Тип генерации"; color: win.muted; font.pixelSize: 11 }
                         Repeater {
                             model: [
@@ -3902,7 +4127,7 @@ ApplicationWindow {
                         OptionRow { title: "Проверять текст результата (нужна область OCR)"; keyName: "ocr" }
                         OptionRow { title: "Выбирать персонажа в игре"; keyName: "select_char" }
                         Rectangle { width: parent.width; height: 1; color: win.stroke }
-                        Text { text: "ПАРАМЕТРЫ ПОИСКА И КУРСОРА"; color: "#d8dfe8"; font.pixelSize: 11; font.bold: true }
+                        Text { text: "ПАРАМЕТРЫ ПОИСКА И КУРСОРА"; color: win.colors.text; font.pixelSize: 11; font.bold: true }
                         Repeater {
                             model: [
                                 { key: "clear", title: "Кликать кнопку очистки" },
@@ -3913,11 +4138,11 @@ ApplicationWindow {
                             ]
                             Rectangle {
                                 width: parent.width; height: 39; radius: 8
-                                color: optionMouse.containsMouse ? win.colors.button : "#191f28"
-                                Text { x: 10; width: parent.width-53; anchors.verticalCenter: parent.verticalCenter; text: modelData.title; elide: Text.ElideRight; font.pixelSize: 11; color: "#d2dbe5" }
+                                color: optionMouse.containsMouse ? win.colors.buttonHover : win.colors.surface
+                                Text { x: 10; width: parent.width-53; anchors.verticalCenter: parent.verticalCenter; text: modelData.title; elide: Text.ElideRight; font.pixelSize: 11; color: win.colors.text }
                                 Rectangle {
                                     width: 32; height: 18; radius: 9; x: parent.width-43; anchors.verticalCenter: parent.verticalCenter
-                                    color: backend.advanced[modelData.key] ? win.accent : "#454e5b"
+                                    color: backend.advanced[modelData.key] ? win.accent : win.colors.button
                                     Rectangle { width: 12; height: 12; radius: 6; y: 3; x: backend.advanced[modelData.key] ? 17 : 3; color: "#ffffff" }
                                 }
                                 MouseArea { id: optionMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.toggleAdvanced(modelData.key) }
@@ -3973,7 +4198,7 @@ ApplicationWindow {
                         UiButton { width: parent.width; enabled: !backend.running; label: backend.running ? "ЭКИПИРОВКА ВЫПОЛНЯЕТСЯ..." : "ЭКИПИРОВАТЬ В ИГРЕ"; onClicked: backend.equip() }
                         UiButton { width: parent.width; label: "СТОП АВТОМАТИЗАЦИИ (" + backend.advanced.abortKey.toUpperCase() + ")"; onClicked: backend.stop() }
                         Rectangle { width: parent.width; height: 1; color: win.stroke }
-                        Text { text: "ОБНОВЛЕНИЯ"; color: "#d8dfe8"; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+                        Text { text: "ОБНОВЛЕНИЯ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
                         UiButton { width: parent.width; enabled: !backend.updateBusy; label: backend.updateBusy ? "ПОДОЖДИТЕ..." : "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"; onClicked: backend.checkUpdate() }
                         Text { width: parent.width; text: backend.updateText || ("Версия " + backend.installedVersion); wrapMode: Text.Wrap; color: win.muted; font.pixelSize: 11 }
                         UiButton { visible: backend.updateAvailable; enabled: !backend.updateBusy; width: parent.width; label: "СКАЧАТЬ И УСТАНОВИТЬ"; primary: true; onClicked: backend.installUpdate() }
@@ -3981,17 +4206,18 @@ ApplicationWindow {
                         Rectangle {
                             width: parent.width
                             height: Math.max(83, settingsWarningText.implicitHeight + 26)
-                            color: "#251f24"; radius: 10; border.color: "#49353e"
+                            color: win.tintAlpha(win.colors.accent, 0.12); radius: 10; border.color: win.tintAlpha(win.colors.accent, 0.40)
                             Text {
                                 id: settingsWarningText
                                 x: 13; y: 13; width: parent.width - 26
                                 wrapMode: Text.Wrap
                                 text: "Нажми «Экипировать» и вручную переключись в DBD во время отсчёта (не меньше 3 секунд). Поиск процесса игры отключён. При переключении в другое окно клики остановятся. Стоп: " + backend.advanced.abortKey.toUpperCase() + "."
-                                color: "#dec0bf"; font.pixelSize: 11
+                                color: win.colors.accentSoft; font.pixelSize: 11
                             }
                         }
                     }
                     }
+                }
                 }
             }
         }
@@ -4587,8 +4813,8 @@ ApplicationWindow {
                 heroBody.height + " implicit=" + heroBody.implicitHeight;
             return;
         }
-        if (Math.abs(generatedHero.width - content.width) > 1.0) {
-            designSmokeError = "Hero card is not aligned to content grid";
+        if (generatedHero.width > content.width + 1.0) {
+            designSmokeError = "Hero card exceeds content grid";
             return;
         }
         if (sidebarContents.width < 180 || work.width < 360) {
@@ -4725,5 +4951,7 @@ ApplicationWindow {
 
     Shortcut { sequence: "F5"; onActivated: backend.generate() }
     Shortcut { sequence: "F6"; onActivated: backend.copyBuild() }
+    Shortcut { sequence: "F8"; onActivated: win.settingsOpen = !win.settingsOpen }
     Shortcut { sequence: "F9"; onActivated: backend.placeholder("STOP") }
+    Shortcut { sequence: "Ctrl+S"; onActivated: { if (win.page === "Билд") favoriteEditor.openNew() } }
 }

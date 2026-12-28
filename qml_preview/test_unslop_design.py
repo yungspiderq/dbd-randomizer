@@ -46,6 +46,12 @@ class UnslopDesignTests(unittest.TestCase):
             'id: perkDiamondCanvas',
             'id: heroSpotlight',
             'id: entityBackdrop',
+            'id: topCommandBar',
+            'id: settingsDrawer',
+            'backend.historyEntries',
+            'backend.rerollAddons()',
+            'backend.rerollSkin()',
+            'id: perksGrid',
             'function rarityColor(',
         ):
             with self.subTest(marker=marker):
@@ -60,7 +66,7 @@ class UnslopDesignTests(unittest.TestCase):
             'border.color: prominent ? win.colors.accent :',
             'prominent: true',
             'text: "Генератор билдов"',
-            'QT QUICK • STABLE 3.3.0',
+            'QT QUICK • STABLE 4.0.0',
         ):
             with self.subTest(marker=marker):
                 # Main title uses an expression, so check that on its own.

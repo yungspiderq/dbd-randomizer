@@ -5,6 +5,8 @@ backend handles state, persistence, background networking and game UI automation
 """
 from __future__ import annotations
 
+import copy
+import datetime
 import os
 import queue
 import random
@@ -86,6 +88,7 @@ class QtBridge(QObject):
         self._locks = [False] * 4
         self._build_revision = 0
         self._history = []
+        self._history_snapshots = []
         self._status = ("Ядро " + core.APP_VERSION + " · Qt " + qt_updater.CURRENT_TAG)
         self._log = []
         self._messages = queue.SimpleQueue()
@@ -608,9 +611,56 @@ class QtBridge(QObject):
         QGuiApplication.clipboard().setText(core.build_to_clipboard_text(build))
         self._notify("Сохранённый билд скопирован.")
 
+    def _push_history_snapshot(self, build):
+        if not isinstance(build, dict):
+            return
+        perks = [tidy(p) for p in (build.get("perks") or [])
+                 if p and p != core.EMPTY]
+        challenge = build.get("challenge") or {}
+        entry = {
+            "build": copy.deepcopy(build),
+            "char": tidy(build.get("char", "")),
+            "side": build.get("side", "SURVIVOR"),
+            "power": tidy(build.get("power_or_item", "")),
+            "perks": perks,
+            "challenge": tidy(challenge.get("ru")) if isinstance(challenge, dict) else "",
+            "time": datetime.datetime.now().strftime("%H:%M"),
+        }
+        self._history_snapshots.insert(0, entry)
+        self._history_snapshots = self._history_snapshots[:12]
+
     @Property("QVariantList", notify=historyChanged)
     def history(self):
         return self._history[:12]
+
+    @Property("QVariantList", notify=historyChanged)
+    def historyEntries(self):
+        return [
+            {
+                "index": i,
+                "char": s["char"],
+                "side": s["side"],
+                "power": s["power"],
+                "perks": list(s["perks"]),
+                "challenge": s["challenge"],
+                "time": s["time"],
+            }
+            for i, s in enumerate(self._history_snapshots[:12])
+        ]
+
+    @Slot(int)
+    def restoreHistory(self, index):
+        if not 0 <= index < len(self._history_snapshots):
+            return
+        snap = self._history_snapshots[index]
+        self.build = copy.deepcopy(snap["build"])
+        target_side = self.build.get("side", self._role)
+        if target_side in ("SURVIVOR", "KILLER") and target_side != self._role:
+            self._role = target_side
+            self.roleChanged.emit()
+        self._locks = [False] * 4
+        self._sync()
+        self._notify("Восстановлен билд из истории: " + tidy(self.build.get("char", "")))
 
     @Property("QVariantMap", notify=detailChanged)
     def detail(self):
@@ -981,6 +1031,7 @@ class QtBridge(QObject):
             self._sync()
             self._history.insert(0, tidy(core.build_to_clipboard_text(self.build)).replace("\n", " | "))
             self._history = self._history[:12]
+            self._push_history_snapshot(self.build)
             self.historyChanged.emit()
             self._save()
             note = ""
@@ -1055,6 +1106,70 @@ class QtBridge(QObject):
         for i in range(4):
             if not self._locks[i]:
                 self.reroll(i)
+
+    @Slot()
+    def rerollAddons(self):
+        if not self.build:
+            return
+        if (self.build.get("forbidden") or {}).get("addons"):
+            self._notify("Аддоны запрещены условием текущего челленджа.")
+            return
+        side = self.build.get("side")
+        if side == "KILLER":
+            pool = list(self.db.get("killers", {}).get(self.build.get("char"), {}).get("addons") or [])
+            owned_key = "killer_addons"
+        else:
+            category = self.build.get("category", "")
+            pool = list(self.db.get("survivor_items", {}).get(category, {}).get("addons") or [])
+            owned_key = "survivor_addons"
+        if hasattr(core, "_playable_addons"):
+            pool = list(core._playable_addons(pool))
+        pool = list(dict.fromkeys(pool))
+        if self._option("respect_owned"):
+            whitelist = set((self.db.get("owned", {}) or {}).get(owned_key) or [])
+            if whitelist:
+                pool = [a for a in pool if a in whitelist]
+        if not pool:
+            self._notify("Нет доступных аддонов для переброса.")
+            return
+        current = set(self.build.get("addons") or [])
+        candidates = [a for a in pool if a not in current]
+        if len(candidates) >= 2:
+            chosen = random.sample(candidates, 2)
+        elif len(pool) >= 2:
+            chosen = random.sample(pool, 2)
+        else:
+            chosen = [pool[0]]
+        while len(chosen) < 2:
+            chosen.append(core.NO_ADDONS)
+        self.build["addons"] = chosen
+        self._sync()
+        self._save()
+        self._notify("Аддоны обновлены.")
+
+    @Slot()
+    def rerollSkin(self):
+        if not self.build:
+            return
+        char = self.build.get("char", "")
+        ids = list((getattr(core.SKINS, "CHAR_SKINS", {}) or {}).get(char) or [])
+        owned = (self.cfg.get("skins") or {}).get(char)
+        if owned is not None:
+            owned_set = set(owned)
+            ids = [i for i in ids if i in owned_set]
+        if not ids:
+            self._notify("Нет доступных скинов для " + char)
+            return
+        cur_skin = self.build.get("skin")
+        cur_id = cur_skin.get("id") if isinstance(cur_skin, dict) else None
+        pool = [i for i in ids if i != cur_id] if len(ids) > 1 else ids
+        sid = random.choice(pool)
+        info = (getattr(core.SKINS, "SKINS_BY_ID", {}) or {}).get(sid, {})
+        display = info.get("name_ru") or info.get("name", "?")
+        self.build["skin"] = {"id": sid, "name": info.get("name", "?"), "display": display}
+        self._sync()
+        self._save()
+        self._notify("Внешность обновлена: " + tidy(display))
 
     @Slot()
     def rerollChallenge(self):
@@ -1357,6 +1472,10 @@ class QtBridge(QObject):
                       "perks": perks, "forbidden": {}, "skin": None}
         self._role = side
         self._locks = [False]*4
+        self._history.insert(0, tidy(core.build_to_clipboard_text(self.build)).replace("\n", " | "))
+        self._history = self._history[:12]
+        self._push_history_snapshot(self.build)
+        self.historyChanged.emit()
         self._sync()
         self.roleChanged.emit()
         self._notify("Пользовательский билд готов.")
