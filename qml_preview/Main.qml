@@ -12,7 +12,7 @@ ApplicationWindow {
     property real uiScale: backend.appearanceScale
     property var colors: backend.appearancePalette
     color: colors.background
-    title: "DBD Randomizer Qt · v4.0.0"
+    title: "DBD Randomizer Qt · v4.1.0"
     property string page: "Билд"
     property bool settingsOpen: false
     property int builderSmokeStatus: 0
@@ -780,7 +780,7 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
                         Text { text: "DBD Randomizer"; color: win.colors.text; font.pixelSize: 15; font.weight: Font.Bold; elide: Text.ElideRight; width: parent.width }
-                        Text { text: "QT QUICK • STABLE 4.0.0"; color: win.colors.accentSoft; font.pixelSize: 9; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { text: "QT QUICK • STABLE 4.1.0"; color: win.colors.accentSoft; font.pixelSize: 9; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
                     }
                 }
                 Rectangle {
@@ -976,7 +976,7 @@ ApplicationWindow {
                                     border.color: win.tintAlpha(win.colors.accent, 0.55)
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "v4.0"
+                                        text: "v4.1"
                                         font.pixelSize: 10; font.weight: Font.Bold
                                         color: win.colors.accentSoft
                                     }
@@ -1249,6 +1249,39 @@ ApplicationWindow {
                                         Text { id: eventChipTxt; text: "Ивент"; font.pixelSize: 11; font.weight: buildEventItemsOption.activeOpt ? Font.Bold : Font.Normal; color: buildEventItemsOption.activeOpt ? win.colors.text : win.colors.muted }
                                     }
                                     MouseArea { id: eventChipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.toggleOption(buildEventItemsOption.keyName) }
+                                }
+                            }
+
+                            // 1b. Playstyle Archetype Selector
+                            Flow {
+                                id: archetypeStrip
+                                width: parent.width
+                                spacing: 6
+                                Text {
+                                    text: "АРХЕТИП:"
+                                    color: win.colors.muted
+                                    font.pixelSize: 10; font.bold: true; font.letterSpacing: 1
+                                    height: 26; verticalAlignment: Text.AlignVCenter
+                                }
+                                Repeater {
+                                    model: backend.archetypes
+                                    Rectangle {
+                                        property bool activeArch: backend.archetype === modelData.key
+                                        height: 26
+                                        width: archTxt.implicitWidth + 18
+                                        radius: 13
+                                        color: activeArch ? win.tintAlpha(win.colors.accent, 0.22) : (archMa.containsMouse ? win.colors.buttonHover : win.colors.background)
+                                        border.width: 1
+                                        border.color: activeArch ? win.colors.accent : win.colors.stroke
+                                        Text {
+                                            id: archTxt; anchors.centerIn: parent
+                                            text: modelData.label
+                                            font.pixelSize: 10
+                                            font.weight: activeArch ? Font.Bold : Font.Normal
+                                            color: activeArch ? win.colors.accentSoft : win.colors.muted
+                                        }
+                                        MouseArea { id: archMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: backend.setArchetype(modelData.key) }
+                                    }
                                 }
                             }
 
@@ -1945,6 +1978,45 @@ ApplicationWindow {
                                 }
                             }
 
+                            // 4b. Studio Pro Bar: PNG Share Card, Build Code Import/Export & Match Tracker
+                            RowLayout {
+                                id: studioProBar
+                                width: parent.width
+                                spacing: 8
+                                UiButton { Layout.preferredWidth: 112; Layout.preferredHeight: 32; label: "PNG-карта"; enabled: backend.detail.hasBuild; onClicked: backend.exportBuildCard() }
+                                UiButton { Layout.preferredWidth: 104; Layout.preferredHeight: 32; label: "Код билда"; enabled: backend.detail.hasBuild; onClicked: backend.copyBuildCode() }
+                                UiButton { Layout.preferredWidth: 102; Layout.preferredHeight: 32; label: "Импорт"; onClicked: { importCodeField.text = ""; importCodePopup.open() } }
+                                Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                                Rectangle {
+                                    Layout.preferredHeight: 32
+                                    Layout.preferredWidth: matchPillRow.implicitWidth + 18
+                                    radius: 9
+                                    color: win.colors.background
+                                    border.width: 1
+                                    border.color: backend.matchStats.streak >= 2 ? win.tintAlpha("#22c55e", 0.7) : win.colors.stroke
+                                    Row {
+                                        id: matchPillRow; anchors.centerIn: parent; spacing: 7
+                                        Text { text: backend.matchStats.wins + "W / " + backend.matchStats.losses + "L"; color: win.colors.text; font.pixelSize: 11; font.bold: true }
+                                        Text { visible: backend.matchStats.total > 0; text: backend.matchStats.winrate + "%"; color: backend.matchStats.winrate >= 50 ? "#86efac" : win.colors.accentSoft; font.pixelSize: 11; font.bold: true }
+                                        Text { visible: backend.matchStats.streak >= 2; text: "· серия " + backend.matchStats.streak; color: "#fde68a"; font.pixelSize: 10; font.bold: true }
+                                    }
+                                }
+                                UiButton {
+                                    Layout.preferredWidth: 88; Layout.preferredHeight: 32
+                                    label: "Победа"
+                                    primary: true
+                                    enabled: backend.detail.hasBuild
+                                    onClicked: backend.recordMatch(true)
+                                }
+                                UiButton {
+                                    Layout.preferredWidth: 98; Layout.preferredHeight: 32
+                                    label: "Поражение"
+                                    danger: true
+                                    enabled: backend.detail.hasBuild
+                                    onClicked: backend.recordMatch(false)
+                                }
+                            }
+
                             // 5. Match Challenge Card (when enabled & rolled)
                             Rectangle {
                                 id: challengeCard
@@ -2010,6 +2082,8 @@ ApplicationWindow {
                                     id: rotationPanel
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignTop
+                                    Layout.preferredHeight: Math.max(168, rotationBody.implicitHeight + 28)
+                                    Layout.minimumHeight: Math.max(168, rotationBody.implicitHeight + 28)
                                     height: Math.max(168, rotationBody.implicitHeight + 24)
                                     radius: 14
                                     gradient: Gradient {
@@ -2033,40 +2107,94 @@ ApplicationWindow {
                                         x: 14; y: 12
                                         width: parent.width - 28
                                         spacing: 9
-                                        Row {
+                                        RowLayout {
                                             width: parent.width; spacing: 8
-                                            Text { text: "РЕЖИМ РОТАЦИИ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1; anchors.verticalCenter: parent.verticalCenter }
-                                            Rectangle { width: 8; height: 8; radius: 4; color: backend.rotationEnabled ? win.colors.accent : win.colors.muted; opacity: backend.rotationEnabled ? 1.0 : 0.45; anchors.verticalCenter: parent.verticalCenter }
-                                            Text { text: backend.rotationEnabled ? "Активна" : "Обычный"; color: backend.rotationEnabled ? win.colors.accentSoft : win.colors.muted; font.pixelSize: 10; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                                            Text { text: "РЕЖИМ РОТАЦИИ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+                                            Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: 4; color: backend.rotationEnabled ? win.colors.accent : win.colors.muted; opacity: backend.rotationEnabled ? 1.0 : 0.45 }
+                                            Text { text: backend.rotationEnabled ? "Активна" : "Обычный"; color: backend.rotationEnabled ? win.colors.accentSoft : win.colors.muted; font.pixelSize: 10; font.bold: true }
+                                            Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                                            Rectangle {
+                                                Layout.preferredHeight: 22
+                                                Layout.preferredWidth: autoResetTxt.implicitWidth + 14
+                                                radius: 11
+                                                color: backend.rotationStats.autoReset ? win.tintAlpha("#22c55e", 0.20) : win.colors.background
+                                                border.width: 1
+                                                border.color: backend.rotationStats.autoReset ? win.tintAlpha("#22c55e", 0.65) : win.colors.stroke
+                                                Text {
+                                                    id: autoResetTxt; anchors.centerIn: parent
+                                                    text: backend.rotationStats.autoReset ? "Автосброс: ВКЛ" : "Автосброс: ВЫКЛ"
+                                                    color: backend.rotationStats.autoReset ? "#86efac" : win.colors.muted
+                                                    font.pixelSize: 9; font.bold: true
+                                                }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setRotationAutoReset(!backend.rotationStats.autoReset) }
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: !!backend.rotationStats.justReset
+                                            width: parent.width
+                                            height: cycleBannerTxt.implicitHeight + 12
+                                            radius: 8
+                                            color: win.tintAlpha("#22c55e", 0.16)
+                                            border.width: 1
+                                            border.color: win.tintAlpha("#22c55e", 0.65)
+                                            Text {
+                                                id: cycleBannerTxt
+                                                x: 10; y: 6; width: parent.width - 20
+                                                wrapMode: Text.Wrap
+                                                text: backend.rotationStats.justResetText || ""
+                                                color: "#86efac"; font.pixelSize: 10; font.bold: true
+                                            }
                                         }
                                         Row {
                                             width: parent.width; spacing: 8
                                             UiButton { width: (parent.width - 8) / 2; height: 34; label: "Обычный"; primary: !backend.rotationEnabled; onClicked: backend.setRotationEnabled(false) }
                                             UiButton { width: (parent.width - 8) / 2; height: 34; label: "Сбалансированный"; primary: backend.rotationEnabled; onClicked: backend.setRotationEnabled(true) }
                                         }
-                                        Text {
-                                            width: parent.width
-                                            text: backend.rotationEnabled
-                                                  ? "Недавно выпавшие персонажи, перки и аддоны получают меньший шанс."
-                                                  : "Чистая случайность: история не влияет на результат."
-                                            color: win.colors.muted; wrapMode: Text.Wrap; font.pixelSize: 11
-                                        }
-                                        Rectangle {
-                                            width: parent.width; height: 6; radius: 3
-                                            color: win.colors.background
+                                        // Dual progress bars: Killers AND Survivors tracked simultaneously with cycle auto-reset
+                                        Column {
+                                            width: parent.width; spacing: 4
+                                            RowLayout {
+                                                width: parent.width
+                                                Text { text: "Маньяки · " + (backend.rotationStats.killerSeen || 0) + " / " + (backend.rotationStats.killerTotal || 0); color: win.colors.text; font.pixelSize: 10; font.bold: true }
+                                                Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                                                Text { text: "Круг " + ((backend.rotationStats.killerCycles || 0) + 1); color: win.colors.accentSoft; font.pixelSize: 10; font.bold: true }
+                                            }
                                             Rectangle {
-                                                height: parent.height; radius: 3
-                                                width: parent.width * Math.min(1, (backend.rotationStats.total || 0) > 0 ? (backend.rotationStats.seen || 0) / backend.rotationStats.total : 0)
-                                                color: win.colors.accent
-                                                Behavior on width { NumberAnimation { duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutCubic } }
+                                                width: parent.width; height: 6; radius: 3
+                                                color: win.colors.background
+                                                Rectangle {
+                                                    height: parent.height; radius: 3
+                                                    width: parent.width * Math.min(1, (backend.rotationStats.killerTotal || 0) > 0 ? (backend.rotationStats.killerSeen || 0) / backend.rotationStats.killerTotal : 0)
+                                                    color: win.colors.accent
+                                                    Behavior on width { NumberAnimation { duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutCubic } }
+                                                }
+                                            }
+                                        }
+                                        Column {
+                                            width: parent.width; spacing: 4
+                                            RowLayout {
+                                                width: parent.width
+                                                Text { text: "Выжившие · " + (backend.rotationStats.survivorSeen || 0) + " / " + (backend.rotationStats.survivorTotal || 0); color: win.colors.text; font.pixelSize: 10; font.bold: true }
+                                                Item { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+                                                Text { text: "Круг " + ((backend.rotationStats.survivorCycles || 0) + 1); color: win.colors.chartAlt; font.pixelSize: 10; font.bold: true }
+                                            }
+                                            Rectangle {
+                                                width: parent.width; height: 6; radius: 3
+                                                color: win.colors.background
+                                                Rectangle {
+                                                    height: parent.height; radius: 3
+                                                    width: parent.width * Math.min(1, (backend.rotationStats.survivorTotal || 0) > 0 ? (backend.rotationStats.survivorSeen || 0) / backend.rotationStats.survivorTotal : 0)
+                                                    color: win.colors.chartAlt
+                                                    Behavior on width { NumberAnimation { duration: backend.animationsEnabled ? 220 : 0; easing.type: Easing.OutCubic } }
+                                                }
                                             }
                                         }
                                         Row {
                                             width: parent.width; spacing: 8
                                             Text {
-                                                text: "Посещено: " + backend.rotationStats.seen + " / " + backend.rotationStats.total + (backend.rotationStats.last ? " · " + backend.rotationStats.last : "")
+                                                text: (backend.rotationStats.last ? "Последний: " + backend.rotationStats.last : "При достижении 100% круг сбрасывается сам.")
                                                 width: parent.width - 108; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
-                                                color: win.colors.accentSoft; font.pixelSize: 10
+                                                color: win.colors.muted; font.pixelSize: 10
                                             }
                                             UiButton { width: 100; height: 26; label: "Сброс"; onClicked: resetRotationPopup.open() }
                                         }
@@ -2077,6 +2205,8 @@ ApplicationWindow {
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignTop
+                                    Layout.preferredHeight: Math.max(168, historyBodyCol.implicitHeight + 28)
+                                    Layout.minimumHeight: Math.max(168, historyBodyCol.implicitHeight + 28)
                                     height: Math.max(168, historyBodyCol.implicitHeight + 24)
                                     radius: 14
                                     gradient: Gradient {
@@ -3661,6 +3791,36 @@ ApplicationWindow {
                                     onClicked: backend.setStatisticsSide("KILLER")
                                 }
                             }
+                            // Match Win/Loss summary banner
+                            GridLayout {
+                                width: parent.width
+                                columns: 4
+                                columnSpacing: 10
+                                rowSpacing: 10
+                                Repeater {
+                                    model: [
+                                        { label: "ПОБЕД", val: "" + backend.matchStats.wins, col: "#86efac" },
+                                        { label: "ПОРАЖЕНИЙ", val: "" + backend.matchStats.losses, col: win.colors.accentSoft },
+                                        { label: "ВИНРЕЙТ", val: backend.matchStats.total > 0 ? backend.matchStats.winrate + "%" : "—", col: win.colors.text },
+                                        { label: "ЛУЧШАЯ СЕРИЯ", val: "" + backend.matchStats.bestStreak, col: "#fde68a" }
+                                    ]
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 68
+                                        radius: 12
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: win.colors.surfaceHi }
+                                            GradientStop { position: 1.0; color: win.colors.panel }
+                                        }
+                                        border.width: 1; border.color: win.colors.stroke
+                                        Column {
+                                            anchors.centerIn: parent; spacing: 4
+                                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; color: win.colors.muted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+                                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.val; color: modelData.col; font.pixelSize: 20; font.bold: true }
+                                        }
+                                    }
+                                }
+                            }
                             Text { text: "ПЕРИОД СТАТИСТИКИ"; color: "#cad6e4"; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
                             Row {
                                 width: parent.width
@@ -4198,6 +4358,14 @@ ApplicationWindow {
                         UiButton { width: parent.width; enabled: !backend.running; label: backend.running ? "ЭКИПИРОВКА ВЫПОЛНЯЕТСЯ..." : "ЭКИПИРОВАТЬ В ИГРЕ"; onClicked: backend.equip() }
                         UiButton { width: parent.width; label: "СТОП АВТОМАТИЗАЦИИ (" + backend.advanced.abortKey.toUpperCase() + ")"; onClicked: backend.stop() }
                         Rectangle { width: parent.width; height: 1; color: win.stroke }
+                        Text { text: "СТРИМИНГ И ЭКСПОРТ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+                        OptionRow { title: "OBS-оверлей (live-файлы)"; keyName: "obs_overlay" }
+                        Row {
+                            width: parent.width; spacing: 6
+                            UiButton { width: (parent.width - 6) / 2; height: 32; label: "Папка OBS"; onClicked: backend.openObsFolder() }
+                            UiButton { width: (parent.width - 6) / 2; height: 32; label: "Папка PNG"; onClicked: backend.openExportsFolder() }
+                        }
+                        Rectangle { width: parent.width; height: 1; color: win.stroke }
                         Text { text: "ОБНОВЛЕНИЯ"; color: win.colors.text; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
                         UiButton { width: parent.width; enabled: !backend.updateBusy; label: backend.updateBusy ? "ПОДОЖДИТЕ..." : "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"; onClicked: backend.checkUpdate() }
                         Text { width: parent.width; text: backend.updateText || ("Версия " + backend.installedVersion); wrapMode: Text.Wrap; color: win.muted; font.pixelSize: 11 }
@@ -4698,6 +4866,58 @@ ApplicationWindow {
                     onClicked: {
                         backend.deleteFavorite(deleteFavoriteDialog.favoriteId);
                         deleteFavoriteDialog.close();
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: importCodePopup
+        parent: Overlay.overlay
+        Overlay.modal: Rectangle { color: "#b305060a" }
+        x: Math.max(16, (win.width - width) / 2)
+        y: Math.max(40, (win.height - height) / 2)
+        width: Math.min(480, win.width - 40)
+        height: 224
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: win.colors.surface
+            radius: 15
+            border.color: win.tintAlpha(win.colors.accent, 0.5)
+            clip: true
+            Rectangle { x: 0; y: 0; width: parent.width; height: 2; color: win.colors.accent }
+        }
+        contentItem: Column {
+            padding: 16
+            spacing: 12
+            Text { text: "ИМПОРТ КОДА БИЛДА"; color: win.colors.text; font.pixelSize: 16; font.bold: true }
+            Text {
+                width: importCodePopup.width - 36
+                wrapMode: Text.Wrap
+                text: "Вставьте компактный код формата DBD4:… чтобы мгновенно загрузить чужой билд (персонаж, аддоны, скин и 4 перка)."
+                color: win.colors.muted; font.pixelSize: 11
+            }
+            UiField {
+                id: importCodeField
+                width: importCodePopup.width - 36
+                placeholderText: "DBD4:..."
+            }
+            Row {
+                width: importCodePopup.width - 36
+                spacing: 9
+                UiButton { width: (parent.width - 9) / 2; height: 36; label: "ОТМЕНА"; onClicked: importCodePopup.close() }
+                UiButton {
+                    width: (parent.width - 9) / 2; height: 36
+                    primary: true
+                    label: "ЗАГРУЗИТЬ"
+                    onClicked: {
+                        if (backend.importBuildCode(importCodeField.text)) {
+                            win.page = "Билд";
+                            importCodePopup.close();
+                        }
                     }
                 }
             }

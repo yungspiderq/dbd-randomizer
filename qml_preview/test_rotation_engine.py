@@ -118,6 +118,53 @@ class RotationEngineTests(unittest.TestCase):
         self.assertEqual(state.info("KILLER", ["A", "B"])["seen"], 1)
         self.assertEqual(state.weights("KILLER", "characters", ["A", "B"])["A"], 1.0)
 
+    def test_auto_cycle_reset_for_both_killers_and_survivors(self):
+        state = RotationState(rng=random.Random(7))
+        killers = ["K1", "K2", "K3"]
+        survivors = ["S1", "S2", "S3", "S4"]
+        # Fill killers partially (not full yet)
+        state.record("KILLER", "characters", ["K1"])
+        state.record("KILLER", "characters", ["K2"])
+        self.assertFalse(state.complete_cycle_if_full("KILLER", killers))
+        self.assertEqual(state.info("KILLER", killers)["seen"], 2)
+        self.assertEqual(state.info("KILLER", killers)["cycles"], 0)
+        # Fill survivors completely while killers remain at 2/3
+        for s in survivors:
+            state.record("SURVIVOR", "characters", [s])
+        self.assertTrue(state.complete_cycle_if_full("SURVIVOR", survivors))
+        s_info = state.info("SURVIVOR", survivors)
+        self.assertEqual(s_info["seen"], 0)
+        self.assertEqual(s_info["cycles"], 1)
+        self.assertEqual(s_info["last"], "S4")
+        # Killers must remain unaffected
+        self.assertEqual(state.info("KILLER", killers)["seen"], 2)
+        self.assertEqual(state.info("KILLER", killers)["cycles"], 0)
+        # Now finish killers -> auto-reset
+        state.record("KILLER", "characters", ["K3"])
+        self.assertTrue(state.complete_cycle_if_full("KILLER", killers))
+        k_info = state.info("KILLER", killers)
+        self.assertEqual(k_info["seen"], 0)
+        self.assertEqual(k_info["cycles"], 1)
+        self.assertEqual(k_info["last"], "K3")
+        # First draw weight penalizes K3 to avoid instant back-to-back repeat
+        w = state.weights("KILLER", "characters", killers)
+        self.assertLess(w["K3"], w["K1"])
+        self.assertEqual(w["K1"], w["K2"])
+        # Cycles persist through serialize / restore
+        restored = RotationState(state.serialize())
+        self.assertEqual(restored.info("KILLER", killers)["cycles"], 1)
+        self.assertEqual(restored.info("SURVIVOR", survivors)["cycles"], 1)
+        # Manual reset zeroes cycle count too
+        restored.reset("KILLER")
+        self.assertEqual(restored.info("KILLER", killers)["cycles"], 0)
+        self.assertEqual(restored.info("SURVIVOR", survivors)["cycles"], 1)
+        # Edge case: pool of size 1 resets cleanly without error
+        solo = RotationState(rng=random.Random(1))
+        solo.record("KILLER", "characters", ["ONLY"])
+        self.assertTrue(solo.complete_cycle_if_full("KILLER", ["ONLY"]))
+        self.assertEqual(solo.info("KILLER", ["ONLY"])["seen"], 0)
+        self.assertEqual(solo.info("KILLER", ["ONLY"])["cycles"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

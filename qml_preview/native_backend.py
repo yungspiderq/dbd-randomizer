@@ -18,7 +18,7 @@ import traceback
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot, QUrl, Qt
-from PySide6.QtGui import QGuiApplication, QPainter, QColor, QCursor, QDesktopServices
+from PySide6.QtGui import QGuiApplication, QImage, QPainter, QColor, QCursor, QDesktopServices
 from PySide6.QtWidgets import QWidget
 
 import dbd_randomizer as core
@@ -26,7 +26,10 @@ import qt_updater
 from addon_effects import AddonEffectLibrary
 from rotation_engine import RotationState, make_rotated_build
 from perk_cards import perk_info, reconcile_pins
-from companion import analyze, catalog
+from companion import ARCHETYPES, analyze, archetype_perks, catalog
+import build_codec
+import build_card_export
+import obs_overlay
 from perk_descriptions import description_for
 from stats_engine import BuildStatistics
 from favorites import FavoriteBuilds
@@ -75,6 +78,10 @@ class QtBridge(QObject):
         self._mode = self.cfg["options"].get("perk_mode", "mixed")
         self._rotation = RotationState(self.cfg["options"].get("rotation_state"))
         self._rotation_enabled = bool(self.cfg["options"].get("rotation_enabled", False))
+        self._rotation_auto_reset = bool(self.cfg["options"].get("rotation_auto_reset", True))
+        self._last_cycle_event = None
+        self._archetype = "any"
+        self._obs_enabled = bool(self.cfg["options"].get("obs_overlay_enabled", False))
         self._statistics = BuildStatistics(self.cfg["options"].get("statistics_v1"))
         self._favorites = FavoriteBuilds(self.cfg["options"].get("favorite_builds_v1"),
                                          empty=core.EMPTY, no_addons=core.NO_ADDONS)
@@ -204,6 +211,8 @@ class QtBridge(QObject):
         self.cfg.setdefault("options", {})["side"] = self._role
         self.cfg["options"]["perk_mode"] = self._mode
         self.cfg["options"]["rotation_enabled"] = self._rotation_enabled
+        self.cfg["options"]["rotation_auto_reset"] = self._rotation_auto_reset
+        self.cfg["options"]["obs_overlay_enabled"] = self._obs_enabled
         self.cfg["options"]["rotation_state"] = self._rotation.serialize()
         self.cfg["options"]["statistics_v1"] = self._statistics.serialize()
         self.cfg["options"]["favorite_builds_v1"] = self._favorites.serialize()
@@ -393,7 +402,166 @@ class QtBridge(QObject):
 
     @Property("QVariantMap", notify=rotationChanged)
     def rotationStats(self):
-        return self._rotation.info(self._role, self.available_characters(self._role))
+        cur = self._rotation.info(self._role, self.available_characters(self._role))
+        k_info = self._rotation.info("KILLER", self.available_characters("KILLER"))
+        s_info = self._rotation.info("SURVIVOR", self.available_characters("SURVIVOR"))
+        just = bool(self._last_cycle_event and self._last_cycle_event["side"] == self._role)
+        cur.update({
+            "autoReset": self._rotation_auto_reset,
+            "justReset": just,
+            "justResetText": self._last_cycle_event["text"] if just else "",
+            "killerSeen": k_info["seen"],
+            "killerTotal": k_info["total"],
+            "killerCycles": k_info["cycles"],
+            "survivorSeen": s_info["seen"],
+            "survivorTotal": s_info["total"],
+            "survivorCycles": s_info["cycles"],
+        })
+        return cur
+
+    @Slot(bool)
+    def setRotationAutoReset(self, enabled):
+        enabled = bool(enabled)
+        if self._rotation_auto_reset == enabled:
+            return
+        self._rotation_auto_reset = enabled
+        self._save()
+        self.rotationChanged.emit()
+        self._notify("Автосброс круга ротации включён." if enabled else
+                     "Автосброс круга ротации выключен.")
+
+    @Property(str, notify=modeChanged)
+    def archetype(self):
+        return self._archetype
+
+    @Property("QVariantList", notify=roleChanged)
+    def archetypes(self):
+        return [{"key": a["key"], "label": a["label"]} for a in ARCHETYPES.get(self._role, ())]
+
+    @Slot(str)
+    def setArchetype(self, key):
+        allowed = {a["key"] for a in ARCHETYPES.get(self._role, ())}
+        if key not in allowed:
+            return
+        if self._archetype != key:
+            self._archetype = key
+            self.modeChanged.emit()
+            label = next((a["label"] for a in ARCHETYPES.get(self._role, ()) if a["key"] == key), key)
+            self._notify("Архетип билда: " + label)
+
+    @Property("QVariantMap", notify=statisticsChanged)
+    def matchStats(self):
+        return self._statistics.match_summary(self._role)
+
+    @Slot(bool)
+    def recordMatch(self, won):
+        char = tidy(self.build.get("char", "")) if isinstance(self.build, dict) else ""
+        self._statistics.record_match(self._role, char, bool(won))
+        self._save()
+        self.statisticsChanged.emit()
+        summary = self._statistics.match_summary(self._role)
+        label = "Победа записана" if won else "Поражение записано"
+        self._notify(f"{label} ({summary['wins']}W / {summary['losses']}L, {summary['winrate']}%)")
+
+    @Slot()
+    def copyBuildCode(self):
+        if not self.build:
+            self._notify("Сначала создайте билд.")
+            return
+        try:
+            code = build_codec.encode_build(self.build, empty=core.EMPTY, no_addons=core.NO_ADDONS)
+            QGuiApplication.clipboard().setText(code)
+            self._notify("Код билда скопирован в буфер (DBD4:…).")
+        except Exception as exc:
+            self._notify("Ошибка кодирования: " + str(exc))
+
+    @Slot(str, result=bool)
+    def importBuildCode(self, code):
+        try:
+            restored = build_codec.decode_build(code, self.db, core)
+        except ValueError as exc:
+            self._notify("Импорт кода: " + str(exc))
+            return False
+        self.build = restored
+        if restored["side"] != self._role:
+            self._role = restored["side"]
+            self._archetype = "any"
+            self.roleChanged.emit()
+            self.modeChanged.emit()
+            self.rotationChanged.emit()
+            self.statisticsChanged.emit()
+        self._locks = [False] * 4
+        self._push_history_snapshot(self.build)
+        self._history.insert(0, tidy(core.build_to_clipboard_text(self.build)).replace("\n", " | "))
+        self._history = self._history[:12]
+        self.historyChanged.emit()
+        self._sync()
+        self._save()
+        self._notify("Билд загружен по коду: " + tidy(restored["char"]))
+        return True
+
+    def _resolve_local_icon(self, key):
+        if not key:
+            return ""
+        url = self.iconPath(key)
+        if isinstance(url, str) and url.startswith("file:"):
+            return QUrl(url).toLocalFile()
+        return ""
+
+    def _exports_dir(self):
+        return core.APP_DIR / "exports"
+
+    def _obs_dir(self):
+        return core.APP_DIR / "obs_overlay"
+
+    @Slot()
+    def exportBuildCard(self):
+        if not self.build:
+            self._notify("Сначала создайте билд.")
+            return
+        try:
+            out = build_card_export.render_build_card(
+                self.detail,
+                self.perks,
+                self.appearancePalette,
+                icon_resolver=self._resolve_local_icon,
+                analysis=self.buildAnalysis,
+                output_dir=self._exports_dir(),
+            )
+            img = QImage(str(out))
+            if not img.isNull():
+                QGuiApplication.clipboard().setImage(img)
+            self._notify("PNG-карта скопирована в буфер и сохранена: " + out.name)
+        except Exception as exc:
+            self._notify("Экспорт PNG: " + str(exc))
+
+    @Slot()
+    def openExportsFolder(self):
+        d = self._exports_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
+
+    @Slot()
+    def openObsFolder(self):
+        d = self._obs_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        if self.build:
+            self._write_obs_overlay()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
+
+    def _write_obs_overlay(self):
+        if not self.build:
+            return
+        try:
+            obs_overlay.write_obs_files(
+                self._obs_dir(),
+                self.detail,
+                self.perks,
+                self.appearancePalette,
+                icon_resolver=self._resolve_local_icon,
+            )
+        except Exception as exc:
+            self._log.append("OBS overlay error: " + str(exc))
 
     @Slot(bool)
     def setRotationEnabled(self, enabled):
@@ -409,6 +577,7 @@ class QtBridge(QObject):
     @Slot()
     def resetRotation(self):
         self._rotation.reset(self._role)
+        self._last_cycle_event = None
         self._save()
         self.rotationChanged.emit()
         self._notify("История ротации для выбранной стороны очищена.")
@@ -436,7 +605,8 @@ class QtBridge(QObject):
             "classes": bool(self._option("class_enabled")),
             "dry": bool(self._option("dry_run")),
             "ocr": bool(self._option("ocr_verify")),
-            "select_char": bool(self._option("select_char"))
+            "select_char": bool(self._option("select_char")),
+            "obs_overlay": self._obs_enabled,
         }
 
     @Property("QVariantMap", notify=advancedChanged)
@@ -888,10 +1058,13 @@ class QtBridge(QObject):
         if role not in ("killer", "survivor"):
             return
         self._role = role.upper() if role == "KILLER" else ("KILLER" if role == "killer" else "SURVIVOR")
+        self._archetype = "any"
         self._locks = [False] * 4
         self.roleChanged.emit()
+        self.modeChanged.emit()
         self.perksChanged.emit()
         self.rotationChanged.emit()
+        self.statisticsChanged.emit()
         self._save()
 
     @Slot(str)
@@ -904,6 +1077,17 @@ class QtBridge(QObject):
 
     @Slot(str)
     def toggleOption(self, key):
+        if key == "obs_overlay":
+            self._obs_enabled = not self._obs_enabled
+            self.cfg["options"]["obs_overlay_enabled"] = self._obs_enabled
+            self.optionsChanged.emit()
+            self._save()
+            if self._obs_enabled and self.build:
+                self._write_obs_overlay()
+                self._notify("OBS-оверлей включён: файлы обновлены в obs_overlay/.")
+            else:
+                self._notify("OBS-оверлей " + ("включён." if self._obs_enabled else "выключен."))
+            return
         names = {"addons": "addons_enabled", "event_items": "event_items_enabled",
                  "appearance": "skin_enabled",
                  "challenge": "challenge_enabled", "owned": "respect_owned",
@@ -979,6 +1163,14 @@ class QtBridge(QObject):
             names = self.available_characters(self._role)
             if not names:
                 raise ValueError("Отметьте хотя бы одного персонажа этой стороны.")
+            self._last_cycle_event = None
+            cycle_reset_msg = ""
+            if self._rotation_enabled and self._rotation_auto_reset:
+                if self._rotation.complete_cycle_if_full(self._role, names):
+                    cnum = self._rotation.info(self._role, names)["cycles"]
+                    side_label = "маньяков" if self._role == "KILLER" else "выживших"
+                    cycle_reset_msg = f"Круг {cnum} ({len(names)}/{len(names)} {side_label}) завершён — автосброс!"
+                    self._last_cycle_event = {"side": self._role, "text": cycle_reset_msg}
             ch = preset_challenge
             hist = list(self.cfg.get("challenge_history") or [])
             trial_mode = self._option("challenge_type") or "mixed"
@@ -1005,6 +1197,47 @@ class QtBridge(QObject):
             else:
                 func = core.make_killer_build if self._role == "KILLER" else core.make_survivor_build
                 self.build = func(self.db, names, **kw)
+            # Apply optional playstyle archetype perk curation while respecting locks/bans/owned
+            if (self._archetype != "any"
+                    and not fx.get("perk_pool")
+                    and not (self.build.get("forbidden") or {}).get("perks")):
+                arch_pool = archetype_perks(self.db, self._role, self._archetype)
+                banned = set(fx.get("ban_perks") or ())
+                arch_pool = [p for p in arch_pool if p not in banned]
+                if self._option("respect_owned"):
+                    okey = "killer_perks" if self._role == "KILLER" else "survivor_perks"
+                    wl = set((self.db.get("owned", {}) or {}).get(okey) or [])
+                    if wl:
+                        arch_pool = [p for p in arch_pool if p in wl]
+                if arch_pool:
+                    final_perks = [None, None, None, None]
+                    used = set()
+                    if self.build_before_generation and self.build_before_generation.get("side") == self._role:
+                        prev_perks = self.build_before_generation.get("perks") or []
+                        for idx in range(4):
+                            if self._locks[idx] and idx < len(prev_perks) and prev_perks[idx] not in (None, "", core.EMPTY):
+                                final_perks[idx] = prev_perks[idx]
+                                used.add(prev_perks[idx])
+                    open_slots = [i for i in range(4) if final_perks[i] is None]
+                    avail_arch = [p for p in arch_pool if p not in used]
+                    if self._rotation_enabled:
+                        picked_arch = self._rotation.select(self._role, "perks", avail_arch, len(open_slots))
+                    else:
+                        picked_arch = random.sample(avail_arch, min(len(open_slots), len(avail_arch)))
+                    for p in picked_arch:
+                        if not open_slots:
+                            break
+                        slot = open_slots.pop(0)
+                        final_perks[slot] = p
+                        used.add(p)
+                    for fallback_p in (self.build.get("perks") or []):
+                        if not open_slots:
+                            break
+                        if fallback_p and fallback_p != core.EMPTY and fallback_p not in used:
+                            slot = open_slots.pop(0)
+                            final_perks[slot] = fallback_p
+                            used.add(fallback_p)
+                    self.build["perks"] = [p or core.EMPTY for p in final_perks]
             if power_trial:
                 ch = core.pick_challenge(
                     self._role, self.challenge_diff_value(), avoid=hist,
@@ -1024,6 +1257,11 @@ class QtBridge(QObject):
                 respect_owned=bool(self._option("respect_owned")), empty=core.EMPTY)
             if self._rotation_enabled:
                 self._rotation.record_build(self.build, core.EMPTY, core.NO_ADDONS)
+                if self._rotation_auto_reset and self._rotation.complete_cycle_if_full(self._role, names):
+                    cnum = self._rotation.info(self._role, names)["cycles"]
+                    side_label = "маньяков" if self._role == "KILLER" else "выживших"
+                    cycle_reset_msg = f"Круг {cnum} ({len(names)}/{len(names)} {side_label}) завершён — автосброс!"
+                    self._last_cycle_event = {"side": self._role, "text": cycle_reset_msg}
                 self.rotationChanged.emit()
             self._statistics.record_build(self.build, balanced=self._rotation_enabled,
                                           empty=core.EMPTY, no_addons=core.NO_ADDONS)
@@ -1040,6 +1278,7 @@ class QtBridge(QObject):
                     self.db, self.build["char"],
                     respect_owned=bool(self._option("respect_owned")))
             self._notify("Билд готов: " + self.build["char"] +
+                         (" · " + cycle_reset_msg if cycle_reset_msg else "") +
                          (". Несовместимых закреплений снято: " + str(dropped_pins)
                           if dropped_pins else "") +
                          (". " + note if note else ""))
@@ -1052,6 +1291,8 @@ class QtBridge(QObject):
         # Perk QML bindings update separately; avoid reloading every icon.
         self._build_revision += 1
         self.buildRevisionChanged.emit()
+        if self._obs_enabled and self.build:
+            self._write_obs_overlay()
 
     @Slot(int)
     def toggleLock(self, index):

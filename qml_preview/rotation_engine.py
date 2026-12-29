@@ -18,8 +18,17 @@ class RotationState:
     def __init__(self, saved=None, rng=None):
         self._rng = rng or random
         self._data = {side: {} for side in SIDES}
+        self._cycles = {side: 0 for side in SIDES}
         if not isinstance(saved, dict):
             return
+        meta = saved.get("_meta", {})
+        if isinstance(meta, dict):
+            raw_cycles = meta.get("cycles", {})
+            if isinstance(raw_cycles, dict):
+                for side in SIDES:
+                    val = raw_cycles.get(side)
+                    if type(val) is int and 0 <= val < 1_000_000_000:
+                        self._cycles[side] = val
         for side in SIDES:
             raw = saved.get(side, {})
             if not isinstance(raw, dict):
@@ -103,21 +112,48 @@ class RotationState:
             self.record(side, "perks", [p for p in build.get("perks", [])
                                        if p not in (empty, None, "")])
 
+    def complete_cycle_if_full(self, side, eligible):
+        """Auto-reset a side's rotation once every eligible character was rolled.
+
+        Preserves only the most recent character in ``recent`` so the first draw
+        of the new cycle still avoids an immediate back-to-back repeat when more
+        than one character is available. Returns True if a reset occurred.
+        """
+        if side not in SIDES:
+            raise ValueError("Unknown DBD side")
+        pool = list(dict.fromkeys(x for x in eligible if x not in BAD))
+        if not pool:
+            return False
+        data = self._section(side, "characters")
+        seen = sum(data["counts"].get(x, 0) > 0 for x in pool)
+        if seen < len(pool):
+            return False
+        last_char = data["recent"][0] if data["recent"] else ""
+        self._cycles[side] += 1
+        self._data[side] = {}
+        if last_char:
+            self._section(side, "characters")["recent"] = [last_char]
+        return True
+
     def info(self, side, eligible):
         pool = list(dict.fromkeys(eligible))
         data = self._section(side, "characters")
         counts = data["counts"]
         return {"seen": sum(counts.get(x, 0) > 0 for x in pool),
                 "total": len(pool), "last": data["recent"][0] if data["recent"] else "",
-                "generated": sum(counts.values())}
+                "generated": sum(counts.values()),
+                "cycles": self._cycles[side]}
 
     def reset(self, side):
         if side not in SIDES:
             raise ValueError("Unknown DBD side")
         self._data[side] = {}
+        self._cycles[side] = 0
 
     def serialize(self):
-        return copy.deepcopy(self._data)
+        payload = copy.deepcopy(self._data)
+        payload["_meta"] = {"cycles": dict(self._cycles)}
+        return payload
 
 
 def choose_perks(core, db, side, char, mode, respect_owned, available, fx, rotation):

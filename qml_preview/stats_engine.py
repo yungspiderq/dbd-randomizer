@@ -42,11 +42,16 @@ def _parse_day(value):
         return None
 
 
+def _new_matches():
+    return {"wins": 0, "losses": 0, "streak": 0, "bestStreak": 0, "byChar": {}}
+
+
 def _new_side():
     return {"generated": 0, "rerolls": 0, "serial": 0,
             "classic": 0, "balanced": 0,
             "groups": {name: {} for name in GROUPS},
             "last": {name: {} for name in GROUPS},
+            "matches": _new_matches(),
             "recent": [], "daily": {}}
 
 
@@ -69,6 +74,21 @@ class BuildStatistics:
             for group in GROUPS:
                 dst["groups"][group] = _safe_group(src_groups.get(group))
                 dst["last"][group] = _safe_group(src_last.get(group))
+            src_matches = src.get("matches")
+            if isinstance(src_matches, dict):
+                dst_m = dst["matches"]
+                for mk in ("wins", "losses", "streak", "bestStreak"):
+                    mv = src_matches.get(mk)
+                    if _valid_count(mv):
+                        dst_m[mk] = mv
+                by_char = src_matches.get("byChar")
+                if isinstance(by_char, dict):
+                    for cname, rec in list(by_char.items())[:MAX_NAMES]:
+                        if _valid_name(cname) and isinstance(rec, dict):
+                            w = rec.get("w", 0)
+                            l = rec.get("l", 0)
+                            if _valid_count(w) and _valid_count(l) and (w > 0 or l > 0):
+                                dst_m["byChar"][cname] = {"w": w, "l": l}
             src_daily = src.get("daily")
             if isinstance(src_daily, dict):
                 for day, original in sorted(src_daily.items())[-MAX_DAYS:]:
@@ -302,6 +322,40 @@ class BuildStatistics:
 
     def recent(self, side, count=30):
         return [dict(row) for row in self._data[side]["recent"][:count]]
+
+    def record_match(self, side, character, won):
+        if side not in SIDES:
+            raise ValueError("Invalid statistics side")
+        m = self._data[side].setdefault("matches", _new_matches())
+        if won:
+            m["wins"] = min(10_000_000, m["wins"] + 1)
+            m["streak"] = min(10_000_000, m["streak"] + 1)
+            if m["streak"] > m["bestStreak"]:
+                m["bestStreak"] = m["streak"]
+        else:
+            m["losses"] = min(10_000_000, m["losses"] + 1)
+            m["streak"] = 0
+        if _valid_name(character):
+            by_char = m.setdefault("byChar", {})
+            if character in by_char or len(by_char) < MAX_NAMES:
+                rec = by_char.setdefault(character, {"w": 0, "l": 0})
+                key = "w" if won else "l"
+                rec[key] = min(10_000_000, rec[key] + 1)
+
+    def match_summary(self, side):
+        if side not in SIDES:
+            raise ValueError("Invalid statistics side")
+        m = self._data[side].get("matches") or _new_matches()
+        wins, losses = m.get("wins", 0), m.get("losses", 0)
+        total = wins + losses
+        return {
+            "wins": wins,
+            "losses": losses,
+            "total": total,
+            "winrate": round(wins * 100 / total) if total else 0,
+            "streak": m.get("streak", 0),
+            "bestStreak": m.get("bestStreak", 0),
+        }
 
     def reset(self, side):
         if side not in SIDES:

@@ -52,6 +52,12 @@ class UnslopDesignTests(unittest.TestCase):
             'backend.rerollAddons()',
             'backend.rerollSkin()',
             'id: perksGrid',
+            'id: archetypeStrip',
+            'id: studioProBar',
+            'id: importCodePopup',
+            'backend.rotationStats.autoReset',
+            'backend.rotationStats.killerCycles',
+            'backend.rotationStats.survivorCycles',
             'function rarityColor(',
         ):
             with self.subTest(marker=marker):
@@ -66,7 +72,7 @@ class UnslopDesignTests(unittest.TestCase):
             'border.color: prominent ? win.colors.accent :',
             'prominent: true',
             'text: "Генератор билдов"',
-            'QT QUICK • STABLE 4.0.0',
+            'QT QUICK • STABLE 4.1.0',
         ):
             with self.subTest(marker=marker):
                 # Main title uses an expression, so check that on its own.
